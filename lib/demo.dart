@@ -4,9 +4,74 @@ import 'session.dart';
 ZorgSession demoSession() {
   return ZorgSession(
     workspaces: [
-      Workspace(id: 'zorg', name: 'Zorg'),
-      Workspace(id: 'remote', name: 'Zorg Remote'),
-      Workspace(id: 'blog', name: 'Blog'),
+      Workspace(
+        id: 'zorg',
+        name: 'Zorg',
+        projects: const [
+          Project(name: 'Zorg', folder: '~/Dev/Zorg', branch: 'main'),
+          Project(
+            name: 'catppuccin-zed',
+            folder: '~/Dev/catppuccin-zed',
+            branch: 'main',
+          ),
+        ],
+      ),
+      Workspace(
+        id: 'remote',
+        name: 'Zorg Remote',
+        projects: const [
+          Project(
+            name: 'ZorgRemote',
+            folder: '~/Dev/ZorgRemote',
+            branch: 'main',
+          ),
+        ],
+      ),
+      Workspace(
+        id: 'blog',
+        name: 'Blog',
+        projects: const [
+          Project(
+            name: 'blog',
+            folder: '~/Dev/blog',
+            branch: 'draft/zorg-remote',
+          ),
+          Project(name: 'notes', folder: '~/Documents/notes'),
+        ],
+      ),
+    ],
+    taskLists: [
+      TaskList(
+        id: 'zorg-todo',
+        workspaceId: 'zorg',
+        name: 'TODO',
+        tasks: [
+          Task(
+            'Ask before closing the terminal of an agent waiting for a permission.',
+            reference: 'crates/zorg_terminal_tab/src/tab.rs:878-886',
+          ),
+          Task('Share one system watch per folder.'),
+          Task('Document the sandbox paths in the README.', done: true),
+        ],
+      ),
+      TaskList(
+        id: 'zorg-optimizations',
+        workspaceId: 'zorg',
+        name: 'Optimizations',
+        tasks: [
+          Task('Cache the rendering of the status bar.', done: true),
+          Task('Measure only the diff lines that may wrap.', done: true),
+        ],
+      ),
+      TaskList(
+        id: 'remote-launch',
+        workspaceId: 'remote',
+        name: 'Launch',
+        tasks: [
+          Task('Pair with Zorg by a QR code.'),
+          Task('Adapt the Catppuccin themes.', done: true),
+        ],
+      ),
     ],
     agents: [
       Agent(

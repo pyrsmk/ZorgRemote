@@ -8,11 +8,13 @@ class ZorgSession extends ChangeNotifier {
   ZorgSession({
     required this._workspaces,
     required this._agents,
+    required this._taskLists,
     this.replyDelay = const Duration(seconds: 2),
   });
 
   final List<Workspace> _workspaces;
   final List<Agent> _agents;
+  final List<TaskList> _taskLists;
   final Duration replyDelay;
   final Map<String, Timer> _replies = {};
   int _nextId = 0;
@@ -34,6 +36,13 @@ class ZorgSession extends ChangeNotifier {
 
   List<Agent> agentsOf(String workspaceId) =>
       _agents.where((agent) => agent.workspaceId == workspaceId).toList();
+
+  List<TaskList> taskListsOf(String workspaceId) =>
+      _taskLists.where((list) => list.workspaceId == workspaceId).toList()
+        ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+
+  TaskList? taskList(String id) =>
+      _taskLists.where((list) => list.id == id).firstOrNull;
 
   void startSync() => _change(() => syncing = true);
 
@@ -57,6 +66,7 @@ class ZorgSession extends ChangeNotifier {
       _replies.remove(agent.id)?.cancel();
     }
     _agents.removeWhere((agent) => agent.workspaceId == id);
+    _taskLists.removeWhere((list) => list.workspaceId == id);
     _workspaces.removeWhere((workspace) => workspace.id == id);
   });
 
@@ -117,6 +127,38 @@ class ZorgSession extends ChangeNotifier {
         _work(agent);
       });
 
+  TaskList createTaskList(String workspaceId, String name) {
+    final list = TaskList(
+      id: _newId('list'),
+      workspaceId: workspaceId,
+      name: name,
+    );
+    _change(() => _taskLists.add(list));
+    return list;
+  }
+
+  void renameTaskList(String id, String name) =>
+      _updateList(id, (list) => list.name = name);
+
+  void deleteTaskList(String id) =>
+      _change(() => _taskLists.removeWhere((list) => list.id == id));
+
+  void addTask(String listId, String text) =>
+      _updateList(listId, (list) => list.tasks.insert(0, Task(text)));
+
+  void editTask(String listId, Task task, String text) =>
+      _updateList(listId, (_) => task.text = text);
+
+  void setTaskDone(String listId, Task task, bool done) =>
+      _updateList(listId, (list) {
+        list.tasks.remove(task);
+        task.done = done;
+        list.tasks.insert(list.open.length, task);
+      });
+
+  void deleteTask(String listId, Task task) =>
+      _updateList(listId, (list) => list.tasks.remove(task));
+
   @override
   void dispose() {
     for (final reply in _replies.values) {
@@ -145,6 +187,11 @@ class ZorgSession extends ChangeNotifier {
   void _update(String id, void Function(Agent agent) change) {
     final agent = this.agent(id);
     if (agent != null) _change(() => change(agent));
+  }
+
+  void _updateList(String id, void Function(TaskList list) change) {
+    final list = taskList(id);
+    if (list != null) _change(() => change(list));
   }
 
   void _change(VoidCallback change) {

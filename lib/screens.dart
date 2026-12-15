@@ -5,6 +5,7 @@ import 'agent_order.dart';
 import 'agent_screen.dart';
 import 'model.dart';
 import 'session.dart';
+import 'task_screens.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -229,15 +230,29 @@ class WorkspaceCard extends StatelessWidget {
   }
 }
 
-class WorkspaceScreen extends StatelessWidget {
+class WorkspaceScreen extends StatefulWidget {
   const WorkspaceScreen({super.key, required this.workspaceId});
 
   final String workspaceId;
 
   @override
+  State<WorkspaceScreen> createState() => _WorkspaceScreenState();
+}
+
+class _WorkspaceScreenState extends State<WorkspaceScreen>
+    with SingleTickerProviderStateMixin {
+  late final _tabs = TabController(length: 3, vsync: this);
+
+  @override
+  void dispose() {
+    _tabs.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final session = ZorgScope.of(context);
-    final workspace = session.workspace(workspaceId);
+    final workspace = session.workspace(widget.workspaceId);
     if (workspace == null) {
       return Scaffold(
         appBar: AppBar(),
@@ -248,10 +263,23 @@ class WorkspaceScreen extends StatelessWidget {
       appBar: AppBar(
         title: Text(workspace.name),
         actions: [
-          IconButton(
-            tooltip: 'New agent',
-            icon: const Icon(Icons.add),
-            onPressed: session.reachable ? () => _startAgent(context) : null,
+          ListenableBuilder(
+            listenable: _tabs,
+            builder: (context, _) => switch (_tabs.index) {
+              0 => IconButton(
+                tooltip: 'New agent',
+                icon: const Icon(Icons.add),
+                onPressed: session.reachable ? _startAgent : null,
+              ),
+              1 => IconButton(
+                tooltip: 'New task list',
+                icon: const Icon(Icons.add),
+                onPressed: session.reachable
+                    ? () => createTaskList(context, widget.workspaceId)
+                    : null,
+              ),
+              _ => const SizedBox.shrink(),
+            },
           ),
           MoreMenu(
             actions: {
@@ -262,20 +290,90 @@ class WorkspaceScreen extends StatelessWidget {
             },
           ),
         ],
+        bottom: TabBar(
+          controller: _tabs,
+          tabs: const [
+            Tab(text: 'Agents'),
+            Tab(text: 'Todos'),
+            Tab(text: 'Projects'),
+          ],
+        ),
       ),
       body: Column(
         children: [
           const UnreachableBanner(),
-          Expanded(child: AgentList(agents: session.agentsOf(workspaceId))),
+          Expanded(
+            child: TabBarView(
+              controller: _tabs,
+              children: [
+                AgentList(agents: session.agentsOf(widget.workspaceId)),
+                TaskListsView(workspaceId: widget.workspaceId),
+                ProjectList(projects: workspace.projects),
+              ],
+            ),
+          ),
         ],
       ),
     );
   }
 
-  void _startAgent(BuildContext context) {
-    final agent = ZorgScope.of(context).startAgent(workspaceId);
+  void _startAgent() {
+    final agent = ZorgScope.of(context).startAgent(widget.workspaceId);
     Navigator.of(context, rootNavigator: true).push(
       MaterialPageRoute<void>(builder: (_) => AgentScreen(agentId: agent.id)),
+    );
+  }
+}
+
+class ProjectList extends StatelessWidget {
+  const ProjectList({super.key, required this.projects});
+
+  final List<Project> projects;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Catppuccin.of(context);
+    if (projects.isEmpty) {
+      return Center(
+        child: Text('No project', style: TextStyle(color: colors.subtext0)),
+      );
+    }
+    return ListView.separated(
+      itemCount: projects.length,
+      separatorBuilder: (_, _) => const Divider(indent: 16, endIndent: 16),
+      itemBuilder: (context, index) {
+        final project = projects[index];
+        return ListTile(
+          leading: Icon(Icons.folder_outlined, color: colors.overlay0),
+          title: Text(project.name, overflow: TextOverflow.ellipsis),
+          subtitle: Text(
+            project.folder,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(color: colors.subtext0),
+          ),
+          trailing: project.branch == null
+              ? null
+              : ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxWidth: MediaQuery.sizeOf(context).width * 0.4,
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.call_split, size: 14, color: colors.mauve),
+                      const SizedBox(width: 4),
+                      Flexible(
+                        child: Text(
+                          project.branch!,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: 12, color: colors.mauve),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+        );
+      },
     );
   }
 }

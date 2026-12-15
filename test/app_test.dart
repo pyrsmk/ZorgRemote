@@ -196,4 +196,111 @@ void main() {
       expect(find.textContaining('unreachable'), findsNothing);
     },
   );
+
+  testWidgets('a workspace shows its projects with their branch', (
+    tester,
+  ) async {
+    await launch(tester);
+    await tester.tap(find.text('Workspaces'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Blog'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Projects'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('~/Dev/blog'), findsOneWidget);
+    expect(find.text('draft/zorg-remote'), findsOneWidget);
+    expect(find.text('~/Documents/notes'), findsOneWidget);
+    expect(find.byTooltip('New agent'), findsNothing);
+  });
+
+  testWidgets('tasks are added, checked, edited and deleted', (tester) async {
+    final session = await launch(tester);
+    await tester.tap(find.text('Workspaces'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Zorg Remote'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Todos'));
+    await tester.pumpAndSettle();
+    expect(find.text('1 open · 1 done'), findsOneWidget);
+    await tester.tap(find.text('Launch'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField), 'Notify the waiting agents');
+    await tester.pump();
+    await tester.tap(find.byTooltip('Add'));
+    await tester.pump();
+    final list = session.taskList('remote-launch')!;
+    expect(list.open.map((task) => task.text), [
+      'Notify the waiting agents',
+      'Pair with Zorg by a QR code.',
+    ]);
+
+    await tester.tap(find.byType(Checkbox).first);
+    await tester.pump();
+    expect(list.open.map((task) => task.text), [
+      'Pair with Zorg by a QR code.',
+    ]);
+    expect(list.done.map((task) => task.text), [
+      'Notify the waiting agents',
+      'Adapt the Catppuccin themes.',
+    ]);
+
+    await tester.tap(find.text('Pair with Zorg by a QR code.'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, 'Pair by a QR code');
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(list.open.single.text, 'Pair by a QR code');
+
+    await tester.tap(
+      find.descendant(
+        of: find.widgetWithText(ListTile, 'Pair by a QR code'),
+        matching: find.byTooltip('More'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete'));
+    await tester.pumpAndSettle();
+    expect(list.open, isEmpty);
+  });
+
+  testWidgets(
+    'task lists are created, renamed and deleted after a confirmation',
+    (tester) async {
+      final session = await launch(tester);
+      await tester.tap(find.text('Workspaces'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Blog'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Todos'));
+      await tester.pumpAndSettle();
+      expect(find.text('No task list'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('New task list'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'Posts');
+      await tester.tap(find.text('Create'));
+      await tester.pumpAndSettle();
+      expect(find.text('No task'), findsOneWidget);
+
+      await tester.tap(find.text('Posts'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).last, 'Drafts');
+      await tester.tap(find.text('Rename'));
+      await tester.pumpAndSettle();
+      expect(session.taskListsOf('blog').single.name, 'Drafts');
+
+      await tester.tap(find.byTooltip('More'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Delete'));
+      await tester.pumpAndSettle();
+      expect(find.text('Delete “Drafts”?'), findsOneWidget);
+      await tester.tap(find.widgetWithText(TextButton, 'Delete'));
+      await tester.pumpAndSettle();
+
+      expect(session.taskListsOf('blog'), isEmpty);
+      expect(find.text('No task list'), findsOneWidget);
+    },
+  );
 }

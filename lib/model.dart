@@ -1,10 +1,45 @@
 enum AgentState { idle, working, waitingForPermission, waitingForAnswer }
 
 class Workspace {
-  Workspace({required this.id, required this.name});
+  Workspace({required this.id, required this.name, this.projects = const []});
 
   final String id;
   String name;
+  final List<Project> projects;
+}
+
+class Project {
+  const Project({required this.name, required this.folder, this.branch});
+
+  final String name;
+  final String folder;
+  final String? branch;
+}
+
+class TaskList {
+  TaskList({
+    required this.id,
+    required this.workspaceId,
+    required this.name,
+    List<Task>? tasks,
+  }) : tasks = tasks ?? [];
+
+  final String id;
+  final String workspaceId;
+  String name;
+  final List<Task> tasks;
+
+  Iterable<Task> get open => tasks.where((task) => !task.done);
+
+  Iterable<Task> get done => tasks.where((task) => task.done);
+}
+
+class Task {
+  Task(this.text, {this.done = false, this.reference});
+
+  String text;
+  bool done;
+  final String? reference;
 }
 
 class Agent {

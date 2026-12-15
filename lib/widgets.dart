@@ -59,11 +59,19 @@ Future<bool> confirmClose(
   BuildContext context, {
   required String name,
   required String detail,
+}) =>
+    confirm(context, title: 'Close “$name”?', detail: detail, action: 'Close');
+
+Future<bool> confirm(
+  BuildContext context, {
+  required String title,
+  required String detail,
+  required String action,
 }) async {
   final confirmed = await showDialog<bool>(
     context: context,
     builder: (context) => AlertDialog(
-      title: Text('Close “$name”?'),
+      title: Text(title),
       content: Text(detail),
       actions: [
         TextButton(
@@ -72,7 +80,7 @@ Future<bool> confirmClose(
         ),
         TextButton(
           onPressed: () => Navigator.pop(context, true),
-          child: const Text('Close'),
+          child: Text(action),
         ),
       ],
     ),
@@ -84,11 +92,17 @@ Future<String?> askName(
   BuildContext context, {
   required String title,
   required String action,
+  String label = 'Name',
   String initial = '',
 }) {
   return showDialog<String>(
     context: context,
-    builder: (_) => _NameDialog(title: title, action: action, initial: initial),
+    builder: (_) => _NameDialog(
+      title: title,
+      action: action,
+      label: label,
+      initial: initial,
+    ),
   );
 }
 
@@ -96,11 +110,13 @@ class _NameDialog extends StatefulWidget {
   const _NameDialog({
     required this.title,
     required this.action,
+    required this.label,
     required this.initial,
   });
 
   final String title;
   final String action;
+  final String label;
   final String initial;
 
   @override
@@ -128,7 +144,11 @@ class _NameDialogState extends State<_NameDialog> {
       content: TextField(
         controller: _name,
         autofocus: true,
-        decoration: const InputDecoration(labelText: 'Name'),
+        minLines: 1,
+        maxLines: 5,
+        keyboardType: TextInputType.text,
+        textCapitalization: TextCapitalization.sentences,
+        decoration: InputDecoration(labelText: widget.label),
         onSubmitted: (_) => _submit(),
       ),
       actions: [
