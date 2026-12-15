@@ -1,0 +1,199 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:zorg_remote/demo.dart';
+import 'package:zorg_remote/main.dart';
+import 'package:zorg_remote/session.dart';
+
+Future<ZorgSession> launch(WidgetTester tester, {bool syncing = true}) async {
+  final session = demoSession()..syncing = syncing;
+  addTearDown(session.dispose);
+  await tester.pumpWidget(ZorgRemoteApp(session: session));
+  return session;
+}
+
+Finder tileOf(String name) => find.ancestor(
+  of: find.textContaining(name, findRichText: true),
+  matching: find.byType(ListTile),
+);
+
+void main() {
+  testWidgets(
+    'nothing shows until syncing starts, and stopping it hides everything',
+    (tester) async {
+      await launch(tester, syncing: false);
+      expect(find.text('Activity'), findsNothing);
+
+      await tester.tap(find.text('Start syncing'));
+      await tester.pumpAndSettle();
+      expect(find.text('Activity'), findsWidgets);
+
+      await tester.tap(find.byTooltip('Stop syncing'));
+      await tester.pumpAndSettle();
+      expect(find.text('Start syncing'), findsOneWidget);
+    },
+  );
+
+  testWidgets('the activity lists every agent, the ones waiting first', (
+    tester,
+  ) async {
+    await launch(tester);
+    final names = tester
+        .widgetList<ListTile>(find.byType(ListTile))
+        .map((tile) => (tile.title! as Text).textSpan!.toPlainText())
+        .toList();
+
+    expect(names, [
+      'Zorg · Claude 2',
+      'Zorg Remote · UI',
+      'Zorg · Docs',
+      'Zorg · Claude 1',
+      'Blog · Draft',
+      'Zorg · Review',
+      'Zorg Remote · Theme',
+    ]);
+  });
+
+  testWidgets('opening a finished agent marks it read', (tester) async {
+    final session = await launch(tester);
+    await tester.tap(tileOf('Docs'));
+    await tester.pumpAndSettle();
+
+    expect(session.agent('zorg-docs')!.unread, isFalse);
+  });
+
+  testWidgets(
+    'answering a permission sets the agent to work, and stop interrupts it',
+    (tester) async {
+      final session = await launch(tester);
+      await tester.tap(tileOf('Claude 2'));
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Stop'), findsNothing);
+
+      await tester.tap(find.widgetWithText(OutlinedButton, 'Yes'));
+      await tester.pump();
+      expect(find.byIcon(Icons.check), findsOneWidget);
+      expect(find.byTooltip('Stop'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Stop'));
+      await tester.pump();
+      expect(find.text('Interrupted'), findsOneWidget);
+      expect(session.agent('zorg-tests')!.isBusy, isFalse);
+    },
+  );
+
+  testWidgets('a message sent to an idle agent gets its reply', (tester) async {
+    await launch(tester);
+    await tester.tap(tileOf('Review'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField), 'Check the docs too');
+    await tester.pump();
+    await tester.tap(find.byTooltip('Send'));
+    await tester.pump();
+    expect(find.text('Check the docs too'), findsOneWidget);
+    expect(find.byTooltip('Stop'), findsOneWidget);
+
+    await tester.pump(const Duration(seconds: 2));
+    expect(
+      find.text('Done. This is a demo reply from Zorg Remote.'),
+      findsOneWidget,
+    );
+    expect(find.byTooltip('Send'), findsOneWidget);
+  });
+
+  testWidgets('closing a busy agent asks first, an idle one closes at once', (
+    tester,
+  ) async {
+    final session = await launch(tester);
+    await tester.tap(
+      find.descendant(of: tileOf('Claude 1'), matching: find.byTooltip('More')),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Close').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Close “Claude 1”?'), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(session.agent('zorg-watch'), isNotNull);
+
+    await tester.tap(
+      find.descendant(of: tileOf('Review'), matching: find.byTooltip('More')),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Close').last);
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(session.agent('zorg-review'), isNull);
+  });
+
+  testWidgets(
+    'a workspace starts agents and closes, asking first while an agent works',
+    (tester) async {
+      final session = await launch(tester);
+      await tester.tap(find.text('Workspaces'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Blog'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byTooltip('New agent'));
+      await tester.pumpAndSettle();
+      expect(find.text('Claude 1'), findsOneWidget);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+
+      await tester.tap(
+        find.descendant(
+          of: find.widgetWithText(AppBar, 'Blog'),
+          matching: find.byTooltip('More'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Close'));
+      await tester.pumpAndSettle();
+      expect(find.text('Close “Blog”?'), findsOneWidget);
+      await tester.tap(find.widgetWithText(TextButton, 'Close'));
+      await tester.pumpAndSettle();
+
+      expect(session.workspace('blog'), isNull);
+      expect(session.agentsOf('blog'), isEmpty);
+      expect(find.text('Workspaces'), findsWidgets);
+    },
+  );
+
+  testWidgets('an agent can be renamed from its screen', (tester) async {
+    final session = await launch(tester);
+    await tester.tap(tileOf('Review'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Review'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, 'Reviewer');
+    await tester.tap(find.text('Rename'));
+    await tester.pumpAndSettle();
+
+    expect(session.agent('zorg-review')!.name, 'Reviewer');
+    expect(find.text('Reviewer'), findsOneWidget);
+  });
+
+  testWidgets(
+    'without contact with Zorg, the last state shows but nothing can act',
+    (tester) async {
+      final session = await launch(tester);
+      session.lostContact(DateTime(2026, 11, 30, 14, 32));
+      await tester.pump();
+      expect(find.text('Zorg unreachable since 2:32 PM'), findsOneWidget);
+
+      await tester.tap(tileOf('Claude 2'));
+      await tester.pumpAndSettle();
+      final yes = tester.widget<OutlinedButton>(
+        find.widgetWithText(OutlinedButton, 'Yes'),
+      );
+      expect(yes.onPressed, isNull);
+      expect(tester.widget<TextField>(find.byType(TextField)).enabled, isFalse);
+
+      session.regainedContact();
+      await tester.pump();
+      expect(find.textContaining('unreachable'), findsNothing);
+    },
+  );
+}

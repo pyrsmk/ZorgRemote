@@ -1,0 +1,193 @@
+import 'package:material_ui/material_ui.dart';
+
+import 'model.dart';
+import 'session.dart';
+import 'theme.dart';
+
+String stateLabel(Agent agent) {
+  if (agent.state == AgentState.waitingForPermission) return 'Permission';
+  if (agent.state == AgentState.waitingForAnswer) return 'Question';
+  if (agent.isFinishedUnread) return 'Finished';
+  if (agent.state == AgentState.working) return 'Working';
+  return 'Idle';
+}
+
+class StateDot extends StatelessWidget {
+  const StateDot(this.agent, {super.key, this.size = 10});
+
+  final Agent agent;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: Catppuccin.of(context).stateColor(agent),
+        shape: BoxShape.circle,
+      ),
+    );
+  }
+}
+
+class UnreachableBanner extends StatelessWidget {
+  const UnreachableBanner({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final since = ZorgScope.of(context).unreachableSince;
+    if (since == null) return const SizedBox.shrink();
+    final colors = Catppuccin.of(context);
+    final time = TimeOfDay.fromDateTime(since).format(context);
+    return Container(
+      width: double.infinity,
+      color: colors.surface0,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+      child: Row(
+        children: [
+          Icon(Icons.cloud_off, size: 18, color: colors.peach),
+          const SizedBox(width: 12),
+          Expanded(child: Text('Zorg unreachable since $time')),
+        ],
+      ),
+    );
+  }
+}
+
+Future<bool> confirmClose(
+  BuildContext context, {
+  required String name,
+  required String detail,
+}) async {
+  final confirmed = await showDialog<bool>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: Text('Close “$name”?'),
+      content: Text(detail),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context, false),
+          child: const Text('Cancel'),
+        ),
+        TextButton(
+          onPressed: () => Navigator.pop(context, true),
+          child: const Text('Close'),
+        ),
+      ],
+    ),
+  );
+  return confirmed ?? false;
+}
+
+Future<String?> askName(
+  BuildContext context, {
+  required String title,
+  required String action,
+  String initial = '',
+}) {
+  return showDialog<String>(
+    context: context,
+    builder: (_) => _NameDialog(title: title, action: action, initial: initial),
+  );
+}
+
+class _NameDialog extends StatefulWidget {
+  const _NameDialog({
+    required this.title,
+    required this.action,
+    required this.initial,
+  });
+
+  final String title;
+  final String action;
+  final String initial;
+
+  @override
+  State<_NameDialog> createState() => _NameDialogState();
+}
+
+class _NameDialogState extends State<_NameDialog> {
+  late final _name = TextEditingController(text: widget.initial);
+
+  @override
+  void dispose() {
+    _name.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final name = _name.text.trim();
+    if (name.isNotEmpty) Navigator.pop(context, name);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(widget.title),
+      content: TextField(
+        controller: _name,
+        autofocus: true,
+        decoration: const InputDecoration(labelText: 'Name'),
+        onSubmitted: (_) => _submit(),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        TextButton(onPressed: _submit, child: Text(widget.action)),
+      ],
+    );
+  }
+}
+
+Future<bool> closeAgent(BuildContext context, Agent agent) async {
+  if (agent.isBusy) {
+    final detail = agent.state == AgentState.working
+        ? 'This agent is working. Closing it ends its session.'
+        : 'This agent is waiting for you. Closing it ends its session.';
+    if (!await confirmClose(context, name: agent.name, detail: detail)) {
+      return false;
+    }
+  }
+  if (!context.mounted) return false;
+  ZorgScope.of(context).closeAgent(agent.id);
+  return true;
+}
+
+Future<bool> closeWorkspace(BuildContext context, Workspace workspace) async {
+  final session = ZorgScope.of(context);
+  if (session.agentsOf(workspace.id).any((agent) => agent.isBusy)) {
+    final confirmed = await confirmClose(
+      context,
+      name: workspace.name,
+      detail:
+          'An agent of this workspace is working or waiting for you. '
+          'Closing the workspace ends its agents.',
+    );
+    if (!confirmed) return false;
+  }
+  session.closeWorkspace(workspace.id);
+  return true;
+}
+
+class MoreMenu extends StatelessWidget {
+  const MoreMenu({super.key, required this.actions});
+
+  final Map<String, VoidCallback> actions;
+
+  @override
+  Widget build(BuildContext context) {
+    return PopupMenuButton<String>(
+      enabled: ZorgScope.of(context).reachable,
+      tooltip: 'More',
+      icon: const Icon(Icons.more_vert),
+      onSelected: (label) => actions[label]!(),
+      itemBuilder: (context) => [
+        for (final label in actions.keys)
+          PopupMenuItem(value: label, child: Text(label)),
+      ],
+    );
+  }
+}
