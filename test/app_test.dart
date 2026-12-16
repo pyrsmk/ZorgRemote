@@ -2,13 +2,64 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:zorg_remote/demo.dart';
 import 'package:zorg_remote/main.dart';
+import 'package:zorg_remote/notifications.dart';
 import 'package:zorg_remote/session.dart';
 
-Future<ZorgSession> launch(WidgetTester tester, {bool syncing = true}) async {
+class FakeNotifier implements Notifier {
+  final shown = <int, ({String title, String body, String agentId})>{};
+  late ValueChanged<String> open;
+  bool permissionRequested = false;
+
+  @override
+  Future<void> start(ValueChanged<String> onOpen) async => open = onOpen;
+
+  @override
+  Future<void> requestPermission() async => permissionRequested = true;
+
+  @override
+  Future<void> show(
+    int id, {
+    required String title,
+    required String body,
+    required String agentId,
+  }) async => shown[id] = (title: title, body: body, agentId: agentId);
+
+  @override
+  Future<void> cancel(int id) async => shown.remove(id);
+}
+
+Future<ZorgSession> launch(
+  WidgetTester tester, {
+  bool syncing = true,
+  FakeNotifier? notifier,
+}) async {
+  tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
   final session = demoSession()..syncing = syncing;
   addTearDown(session.dispose);
-  await tester.pumpWidget(ZorgRemoteApp(session: session));
+  await tester.pumpWidget(
+    ZorgRemoteApp(session: session, notifier: notifier ?? FakeNotifier()),
+  );
   return session;
+}
+
+void goToBackground(WidgetTester tester) {
+  for (final state in [
+    AppLifecycleState.inactive,
+    AppLifecycleState.hidden,
+    AppLifecycleState.paused,
+  ]) {
+    tester.binding.handleAppLifecycleStateChanged(state);
+  }
+}
+
+void goToForeground(WidgetTester tester) {
+  for (final state in [
+    AppLifecycleState.hidden,
+    AppLifecycleState.inactive,
+    AppLifecycleState.resumed,
+  ]) {
+    tester.binding.handleAppLifecycleStateChanged(state);
+  }
 }
 
 Finder tileOf(String name) => find.ancestor(
@@ -81,25 +132,32 @@ void main() {
     },
   );
 
-  testWidgets('a message sent to an idle agent gets its reply', (tester) async {
-    await launch(tester);
-    await tester.tap(tileOf('Review'));
-    await tester.pumpAndSettle();
+  testWidgets(
+    'a message sent to an idle agent asks for a permission, then gets its reply',
+    (tester) async {
+      await launch(tester);
+      await tester.tap(tileOf('Review'));
+      await tester.pumpAndSettle();
 
-    await tester.enterText(find.byType(TextField), 'Check the docs too');
-    await tester.pump();
-    await tester.tap(find.byTooltip('Send'));
-    await tester.pump();
-    expect(find.text('Check the docs too'), findsOneWidget);
-    expect(find.byTooltip('Stop'), findsOneWidget);
+      await tester.enterText(find.byType(TextField), 'Check the docs too');
+      await tester.pump();
+      await tester.tap(find.byTooltip('Send'));
+      await tester.pump();
+      expect(find.text('Check the docs too'), findsOneWidget);
+      expect(find.byTooltip('Stop'), findsOneWidget);
 
-    await tester.pump(const Duration(seconds: 2));
-    expect(
-      find.text('Done. This is a demo reply from Zorg Remote.'),
-      findsOneWidget,
-    );
-    expect(find.byTooltip('Send'), findsOneWidget);
-  });
+      await tester.pump(const Duration(seconds: 2));
+      expect(find.text('Run the tests?'), findsOneWidget);
+
+      await tester.tap(find.widgetWithText(OutlinedButton, 'Yes'));
+      await tester.pump(const Duration(seconds: 2));
+      expect(
+        find.text('Done. This is a demo reply from Zorg Remote.'),
+        findsOneWidget,
+      );
+      expect(find.byTooltip('Send'), findsOneWidget);
+    },
+  );
 
   testWidgets('closing a busy agent asks first, an idle one closes at once', (
     tester,
@@ -303,4 +361,76 @@ void main() {
       expect(find.text('No task list'), findsOneWidget);
     },
   );
+
+  testWidgets(
+    'in the background, a permission request notifies, and the notification opens its card until answered',
+    (tester) async {
+      final notifier = FakeNotifier();
+      final session = await launch(tester, notifier: notifier);
+      expect(notifier.permissionRequested, isTrue);
+      goToBackground(tester);
+
+      session.send('zorg-review', 'Check the docs too');
+      await tester.pump(const Duration(seconds: 2));
+      expect(notifier.shown.values.single, (
+        title: 'Zorg · Review asks for a permission',
+        body: 'Run the tests?',
+        agentId: 'zorg-review',
+      ));
+
+      goToForeground(tester);
+      notifier.open('zorg-review');
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(OutlinedButton, 'Yes'));
+      await tester.pump();
+      expect(notifier.shown, isEmpty);
+    },
+  );
+
+  testWidgets(
+    'an agent finishing in the background notifies until it is read',
+    (tester) async {
+      final notifier = FakeNotifier();
+      final session = await launch(tester, notifier: notifier);
+      await tester.tap(tileOf('Claude 2'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(OutlinedButton, 'Yes'));
+      await tester.pageBack();
+      await tester.pump();
+      goToBackground(tester);
+
+      await tester.pump(const Duration(seconds: 2));
+      expect(notifier.shown.values.single.title, 'Zorg · Claude 2 finished');
+
+      session.markRead('zorg-tests');
+      await tester.pump();
+      expect(notifier.shown, isEmpty);
+    },
+  );
+
+  testWidgets('nothing notifies while the app is in the foreground', (
+    tester,
+  ) async {
+    final notifier = FakeNotifier();
+    final session = await launch(tester, notifier: notifier);
+
+    session.send('zorg-review', 'Check the docs too');
+    await tester.pump(const Duration(seconds: 2));
+
+    expect(session.agent('zorg-review')!.isWaiting, isTrue);
+    expect(notifier.shown, isEmpty);
+  });
+
+  testWidgets('stopping the sync removes the notifications', (tester) async {
+    final notifier = FakeNotifier();
+    final session = await launch(tester, notifier: notifier);
+    goToBackground(tester);
+    session.send('zorg-review', 'Check the docs too');
+    await tester.pump(const Duration(seconds: 2));
+    expect(notifier.shown, isNotEmpty);
+
+    session.stopSync();
+    await tester.pump();
+    expect(notifier.shown, isEmpty);
+  });
 }

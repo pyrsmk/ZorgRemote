@@ -97,7 +97,7 @@ class ZorgSession extends ChangeNotifier {
 
   void send(String id, String text) => _update(id, (agent) {
     agent.thread.add(UserMessage(text));
-    _work(agent);
+    _work(agent, _askPermission);
   });
 
   void stop(String id) => _update(id, (agent) {
@@ -118,13 +118,13 @@ class ZorgSession extends ChangeNotifier {
   void answerPermission(String id, PermissionRequest request, String option) =>
       _update(id, (agent) {
         request.answer = option;
-        _work(agent);
+        _work(agent, _finish);
       });
 
   void answerQuestion(String id, Question question, String option) =>
       _update(id, (agent) {
         question.answer = option;
-        _work(agent);
+        _work(agent, _finish);
       });
 
   TaskList createTaskList(String workspaceId, String name) {
@@ -167,19 +167,32 @@ class ZorgSession extends ChangeNotifier {
     super.dispose();
   }
 
-  void _work(Agent agent) {
+  void _work(Agent agent, void Function(Agent agent) reply) {
     agent.state = AgentState.working;
     _replies.remove(agent.id)?.cancel();
     _replies[agent.id] = Timer(replyDelay, () {
       _replies.remove(agent.id);
-      _change(() {
-        agent.thread.add(
-          AgentMessage('Done. This is a demo reply from Zorg Remote.'),
-        );
-        agent.state = AgentState.idle;
-        agent.unread = true;
-      });
+      _change(() => reply(agent));
     });
+  }
+
+  void _askPermission(Agent agent) {
+    agent.thread.add(
+      PermissionRequest(
+        'Run the tests?',
+        detail: 'flutter test',
+        options: ['Yes', 'No, and tell Claude what to do differently'],
+      ),
+    );
+    agent.state = AgentState.waitingForPermission;
+  }
+
+  void _finish(Agent agent) {
+    agent.thread.add(
+      AgentMessage('Done. This is a demo reply from Zorg Remote.'),
+    );
+    agent.state = AgentState.idle;
+    agent.unread = true;
   }
 
   String _newId(String kind) => '$kind-new-${_nextId++}';
