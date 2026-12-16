@@ -4,7 +4,7 @@ class Workspace {
   Workspace({required this.id, required this.name, this.projects = const []});
 
   final String id;
-  String name;
+  final String name;
   final List<Project> projects;
 }
 
@@ -24,9 +24,9 @@ class TaskList {
     List<Task>? tasks,
   }) : tasks = tasks ?? [];
 
-  final String id;
+  final int id;
   final String workspaceId;
-  String name;
+  final String name;
   final List<Task> tasks;
 
   Iterable<Task> get open => tasks.where((task) => !task.done);
@@ -35,10 +35,11 @@ class TaskList {
 }
 
 class Task {
-  Task(this.text, {this.done = false, this.reference});
+  Task(this.text, {required this.id, this.done = false, this.reference});
 
-  String text;
-  bool done;
+  final int id;
+  final String text;
+  final bool done;
   final String? reference;
 }
 
@@ -54,9 +55,9 @@ class Agent {
 
   final String id;
   final String workspaceId;
-  String name;
-  AgentState state;
-  bool unread;
+  final String name;
+  final AgentState state;
+  final bool unread;
   final List<ThreadEntry> thread;
 
   bool get isWaiting =>

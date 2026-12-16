@@ -1,20 +1,26 @@
 # Zorg Remote
 
 Zorg Remote is the Android companion of [Zorg](https://github.com/pyrsmk/Zorg): it follows and drives the Claude Code
-agents of your Zorg workspaces from your phone, while Zorg keeps running on your Mac. It is in early development: it
-shows demo workspaces and agents, without any connection to Zorg yet.
+agents of your Zorg workspaces from your phone, while Zorg keeps running on your Mac. It talks to Zorg directly over
+your private [Tailscale](https://tailscale.com) network.
 
 ## Features
 
 - Every agent at a glance, the ones waiting for you first.
-- Your workspaces and their agents: start, rename and close agents, close workspaces.
+- Your workspaces and their agents, live: start, rename and close agents, close workspaces.
 - The projects of each workspace, with their folder and branch.
 - The task lists of each workspace: add, edit, check and delete tasks; create, rename and delete lists.
-- The conversation of an agent, with its actions and their diffs: answer its permission requests and questions, write
-  to it, stop, compact or clear it.
+- Write to an agent, stop, compact or clear it.
 - Notifications when an agent needs you or finishes.
-- Pairing with Zorg by a QR code, over your private Tailscale network.
+- Pairing with Zorg by a QR code; the connection comes back on its own after a network loss.
 
 ## Installation and use
 
 Zorg Remote is not released yet: see [DEVELOPMENT.md](DEVELOPMENT.md) to build it.
+
+1. Run Tailscale on your Mac and on your phone, on the same network.
+2. In Zorg, run the command "Pair Phone": it shows a QR code.
+3. In Zorg Remote, tap "Scan the QR code" and scan it. The phone connects and shows your workspaces and agents.
+
+"Stop syncing" disconnects the phone and keeps the pairing; "Start syncing" connects again. To pair again, for instance
+after "Unpair Phone" in Zorg, tap "Pair again".

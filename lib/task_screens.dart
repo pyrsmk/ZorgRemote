@@ -10,9 +10,10 @@ Future<void> createTaskList(BuildContext context, String workspaceId) async {
   final navigator = Navigator.of(context, rootNavigator: true);
   final name = await askName(context, title: 'New task list', action: 'Create');
   if (name == null) return;
-  final list = session.createTaskList(workspaceId, name);
+  final list = await session.createTaskList(workspaceId, name);
+  if (list == null) return;
   navigator.push(
-    MaterialPageRoute<void>(builder: (_) => TaskListScreen(listId: list.id)),
+    MaterialPageRoute<void>(builder: (_) => TaskListScreen.of(list)),
   );
 }
 
@@ -24,7 +25,7 @@ Future<void> renameTaskList(BuildContext context, TaskList list) async {
     action: 'Rename',
     initial: list.name,
   );
-  if (name != null) session.renameTaskList(list.id, name);
+  if (name != null) session.renameTaskList(list, name);
 }
 
 Future<bool> deleteTaskList(BuildContext context, TaskList list) async {
@@ -35,7 +36,7 @@ Future<bool> deleteTaskList(BuildContext context, TaskList list) async {
     detail: 'Its tasks are deleted with it.',
     action: 'Delete',
   );
-  if (confirmed) session.deleteTaskList(list.id);
+  if (confirmed) session.deleteTaskList(list);
   return confirmed;
 }
 
@@ -72,9 +73,7 @@ class TaskListsView extends StatelessWidget {
             },
           ),
           onTap: () => Navigator.of(context, rootNavigator: true).push(
-            MaterialPageRoute<void>(
-              builder: (_) => TaskListScreen(listId: list.id),
-            ),
+            MaterialPageRoute<void>(builder: (_) => TaskListScreen.of(list)),
           ),
         );
       },
@@ -83,9 +82,18 @@ class TaskListsView extends StatelessWidget {
 }
 
 class TaskListScreen extends StatefulWidget {
-  const TaskListScreen({super.key, required this.listId});
+  const TaskListScreen({
+    super.key,
+    required this.workspaceId,
+    required this.listId,
+  });
 
-  final String listId;
+  TaskListScreen.of(TaskList list, {super.key})
+    : workspaceId = list.workspaceId,
+      listId = list.id;
+
+  final String workspaceId;
+  final int listId;
 
   @override
   State<TaskListScreen> createState() => _TaskListScreenState();
@@ -103,7 +111,7 @@ class _TaskListScreenState extends State<TaskListScreen> {
   @override
   Widget build(BuildContext context) {
     final session = ZorgScope.of(context);
-    final list = session.taskList(widget.listId);
+    final list = session.taskList(widget.workspaceId, widget.listId);
     if (list == null) {
       return Scaffold(
         appBar: AppBar(),
@@ -223,7 +231,7 @@ class _TaskListScreenState extends State<TaskListScreen> {
   void _add(TaskList list) {
     final text = _newTask.text.trim();
     if (text.isEmpty) return;
-    ZorgScope.of(context).addTask(list.id, text);
+    ZorgScope.of(context).addTask(list, text);
     _newTask.clear();
   }
 }
@@ -243,7 +251,7 @@ class _TaskTile extends StatelessWidget {
       leading: Checkbox(
         value: task.done,
         onChanged: session.reachable
-            ? (done) => session.setTaskDone(list.id, task, done!)
+            ? (done) => session.setTaskDone(list, task, done!)
             : null,
       ),
       title: Text(
@@ -269,7 +277,7 @@ class _TaskTile extends StatelessWidget {
       trailing: MoreMenu(
         actions: {
           'Edit': () => _edit(context),
-          'Delete': () => session.deleteTask(list.id, task),
+          'Delete': () => session.deleteTask(list, task),
         },
       ),
       onTap: session.reachable ? () => _edit(context) : null,
@@ -285,6 +293,6 @@ class _TaskTile extends StatelessWidget {
       label: 'Task',
       initial: task.text,
     );
-    if (text != null) session.editTask(list.id, task, text);
+    if (text != null) session.editTask(list, task, text);
   }
 }

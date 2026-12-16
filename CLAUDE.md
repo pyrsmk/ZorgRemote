@@ -5,9 +5,20 @@ terminals and the agents; Zorg Remote only shows and drives them, through Zorg.
 
 Everything in the repository (code, UI strings, README, docs, commit messages) is in English.
 
-Zorg does not serve Zorg Remote yet: `ZorgSession` holds the demo data of `demo.dart` and simulates the agents'
-replies. The screens only go through `ZorgSession`, so that the connection to Zorg replaces the demo without touching
-them.
+## Connection to Zorg
+
+- The protocol is shared with Zorg, which serves it: a WebSocket on the Mac's Tailscale address, JSON frames, versioned
+  by `protocolVersion`. Its frames and their parsing live in `protocol.dart`, the WebSocket and the stored pairing in
+  `connection.dart`. A change of the protocol is made on both sides at once.
+- The screens only go through `ZorgSession`: it applies each `state` frame Zorg pushes as the whole model, and every
+  action is a command Zorg answers. The model changes only through Zorg's next `state`, never optimistically.
+- Zorg does not send the agents' conversations yet: an agent's thread only holds what the phone sent it, kept across
+  `state` frames by `ZorgSession`.
+- Task lists and tasks are identified by their workspace and integer ids, as in Zorg.
+- Tests drive the app through `test/fake_zorg.dart`, a fake connection fed with `state` frames.
+- On the emulator, Zorg's server is reachable at `10.0.2.2`; a pairing can be written into the app's
+  `shared_prefs/FlutterSharedPreferences.xml` (key `flutter.pairing`) with `adb shell run-as app.zorg_remote`, since
+  the emulator has no camera to scan the QR code.
 
 ## Conventions
 

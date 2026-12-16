@@ -4,6 +4,7 @@ import 'agent_list.dart';
 import 'agent_order.dart';
 import 'agent_screen.dart';
 import 'model.dart';
+import 'pairing_screen.dart';
 import 'session.dart';
 import 'task_screens.dart';
 import 'theme.dart';
@@ -25,7 +26,9 @@ class WelcomeScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final session = ZorgScope.of(context);
     final colors = Catppuccin.of(context);
+    final paired = session.pairing != null;
     return Scaffold(
       body: SafeArea(
         child: Center(
@@ -42,16 +45,38 @@ class WelcomeScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'Start syncing to follow and drive the agents of Zorg.',
+                  paired
+                      ? 'Start syncing to follow and drive the agents of Zorg.'
+                      : 'Run “Pair Phone” in Zorg, then scan its QR code.',
                   textAlign: TextAlign.center,
                   style: TextStyle(color: colors.subtext0),
                 ),
+                if (session.refusal case final refusal?) ...[
+                  const SizedBox(height: 16),
+                  Text(
+                    refusal,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: colors.red),
+                  ),
+                ],
                 const SizedBox(height: 24),
-                FilledButton.icon(
-                  onPressed: ZorgScope.of(context).startSync,
-                  icon: const Icon(Icons.sync),
-                  label: const Text('Start syncing'),
-                ),
+                if (paired) ...[
+                  FilledButton.icon(
+                    onPressed: session.startSync,
+                    icon: const Icon(Icons.sync),
+                    label: const Text('Start syncing'),
+                  ),
+                  const SizedBox(height: 8),
+                  TextButton(
+                    onPressed: () => scanPairing(context),
+                    child: const Text('Pair again'),
+                  ),
+                ] else
+                  FilledButton.icon(
+                    onPressed: () => scanPairing(context),
+                    icon: const Icon(Icons.qr_code_scanner),
+                    label: const Text('Scan the QR code'),
+                  ),
               ],
             ),
           ),
@@ -148,16 +173,7 @@ class WorkspacesScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final session = ZorgScope.of(context);
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Workspaces'),
-        actions: [
-          IconButton(
-            tooltip: 'New workspace',
-            icon: const Icon(Icons.add),
-            onPressed: session.reachable ? () => _create(context) : null,
-          ),
-        ],
-      ),
+      appBar: AppBar(title: const Text('Workspaces')),
       body: Column(
         children: [
           const UnreachableBanner(),
@@ -173,16 +189,6 @@ class WorkspacesScreen extends StatelessWidget {
         ],
       ),
     );
-  }
-
-  Future<void> _create(BuildContext context) async {
-    final session = ZorgScope.of(context);
-    final name = await askName(
-      context,
-      title: 'New workspace',
-      action: 'Create',
-    );
-    if (name != null) session.createWorkspace(name);
   }
 }
 
@@ -317,10 +323,12 @@ class _WorkspaceScreenState extends State<WorkspaceScreen>
     );
   }
 
-  void _startAgent() {
-    final agent = ZorgScope.of(context).startAgent(widget.workspaceId);
-    Navigator.of(context, rootNavigator: true).push(
-      MaterialPageRoute<void>(builder: (_) => AgentScreen(agentId: agent.id)),
+  Future<void> _startAgent() async {
+    final navigator = Navigator.of(context, rootNavigator: true);
+    final agentId = await ZorgScope.of(context).startAgent(widget.workspaceId);
+    if (agentId == null) return;
+    navigator.push(
+      MaterialPageRoute<void>(builder: (_) => AgentScreen(agentId: agentId)),
     );
   }
 }

@@ -2,27 +2,50 @@ import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 
+import 'connection.dart';
 import 'model.dart';
+import 'protocol.dart';
+
+const _pingEvery = Duration(seconds: 15);
+const _silentBeatsLimit = 2;
+const _reconnectDelays = [1, 2, 5, 10, 30];
+const _unreachable = 'Zorg is unreachable.';
 
 class ZorgSession extends ChangeNotifier {
   ZorgSession({
-    required this._workspaces,
-    required this._agents,
-    required this._taskLists,
-    this.replyDelay = const Duration(seconds: 2),
+    required this._connect,
+    this.pairing,
+    this.storePairing = savePairing,
   });
 
-  final List<Workspace> _workspaces;
-  final List<Agent> _agents;
-  final List<TaskList> _taskLists;
-  final Duration replyDelay;
-  final Map<String, Timer> _replies = {};
-  int _nextId = 0;
+  final Connect _connect;
+  final Future<void> Function(Pairing? pairing) storePairing;
+  final _errors = StreamController<String>.broadcast();
 
+  Pairing? pairing;
+  String? refusal;
   bool syncing = false;
+  bool connected = false;
   DateTime? unreachableSince;
 
-  bool get reachable => unreachableSince == null;
+  List<Workspace> _workspaces = [];
+  List<Agent> _agents = [];
+  List<TaskList> _taskLists = [];
+
+  ZorgConnection? _connection;
+  StreamSubscription<Frame>? _frames;
+  Timer? _heartbeat;
+  Timer? _reconnect;
+  int _silentBeats = 0;
+  int _attempt = 0;
+  int _failures = 0;
+  int _nextCommand = 0;
+  final Map<int, Completer<Frame>> _pending = {};
+  final Set<String> _markingRead = {};
+
+  bool get reachable => connected;
+
+  Stream<String> get errors => _errors.stream;
 
   List<Workspace> get workspaces => List.unmodifiable(_workspaces);
 
@@ -41,170 +64,283 @@ class ZorgSession extends ChangeNotifier {
       _taskLists.where((list) => list.workspaceId == workspaceId).toList()
         ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
 
-  TaskList? taskList(String id) =>
-      _taskLists.where((list) => list.id == id).firstOrNull;
+  TaskList? taskList(String workspaceId, int id) => _taskLists
+      .where((list) => list.workspaceId == workspaceId && list.id == id)
+      .firstOrNull;
 
-  void startSync() => _change(() => syncing = true);
-
-  void stopSync() => _change(() {
-    syncing = false;
-    unreachableSince = null;
-  });
-
-  void lostContact(DateTime since) => _change(() => unreachableSince = since);
-
-  void regainedContact() => _change(() => unreachableSince = null);
-
-  Workspace createWorkspace(String name) {
-    final workspace = Workspace(id: _newId('workspace'), name: name);
-    _change(() => _workspaces.add(workspace));
-    return workspace;
+  void pair(Pairing pairing) {
+    this.pairing = pairing;
+    refusal = null;
+    storePairing(pairing);
+    _disconnect();
+    startSync();
   }
 
-  void closeWorkspace(String id) => _change(() {
-    for (final agent in agentsOf(id)) {
-      _replies.remove(agent.id)?.cancel();
-    }
-    _agents.removeWhere((agent) => agent.workspaceId == id);
-    _taskLists.removeWhere((list) => list.workspaceId == id);
-    _workspaces.removeWhere((workspace) => workspace.id == id);
-  });
-
-  Agent startAgent(String workspaceId) {
-    final taken = agentsOf(workspaceId).map((agent) => agent.name).toSet();
-    var number = 1;
-    while (taken.contains('Claude $number')) {
-      number++;
-    }
-    final agent = Agent(
-      id: _newId('agent'),
-      workspaceId: workspaceId,
-      name: 'Claude $number',
-    );
-    _change(() => _agents.add(agent));
-    return agent;
+  void startSync() {
+    if (pairing == null) return;
+    _change(() {
+      syncing = true;
+      refusal = null;
+    });
+    _open();
   }
 
-  void renameAgent(String id, String name) =>
-      _update(id, (agent) => agent.name = name);
-
-  void closeAgent(String id) => _change(() {
-    _replies.remove(id)?.cancel();
-    _agents.removeWhere((agent) => agent.id == id);
-  });
-
-  void markRead(String id) => _update(id, (agent) => agent.unread = false);
-
-  void send(String id, String text) => _update(id, (agent) {
-    agent.thread.add(UserMessage(text));
-    _work(agent, _askPermission);
-  });
-
-  void stop(String id) => _update(id, (agent) {
-    _replies.remove(id)?.cancel();
-    agent.thread.add(Notice('Interrupted'));
-    agent.state = AgentState.idle;
-  });
-
-  void compact(String id) => _update(id, (agent) {
-    agent.thread.add(Notice('Conversation compacted'));
-  });
-
-  void clear(String id) => _update(id, (agent) {
-    agent.thread.clear();
-    agent.state = AgentState.idle;
-  });
-
-  void answerPermission(String id, PermissionRequest request, String option) =>
-      _update(id, (agent) {
-        request.answer = option;
-        _work(agent, _finish);
-      });
-
-  void answerQuestion(String id, Question question, String option) =>
-      _update(id, (agent) {
-        question.answer = option;
-        _work(agent, _finish);
-      });
-
-  TaskList createTaskList(String workspaceId, String name) {
-    final list = TaskList(
-      id: _newId('list'),
-      workspaceId: workspaceId,
-      name: name,
-    );
-    _change(() => _taskLists.add(list));
-    return list;
-  }
-
-  void renameTaskList(String id, String name) =>
-      _updateList(id, (list) => list.name = name);
-
-  void deleteTaskList(String id) =>
-      _change(() => _taskLists.removeWhere((list) => list.id == id));
-
-  void addTask(String listId, String text) =>
-      _updateList(listId, (list) => list.tasks.insert(0, Task(text)));
-
-  void editTask(String listId, Task task, String text) =>
-      _updateList(listId, (_) => task.text = text);
-
-  void setTaskDone(String listId, Task task, bool done) =>
-      _updateList(listId, (list) {
-        list.tasks.remove(task);
-        task.done = done;
-        list.tasks.insert(list.open.length, task);
-      });
-
-  void deleteTask(String listId, Task task) =>
-      _updateList(listId, (list) => list.tasks.remove(task));
-
-  @override
-  void dispose() {
-    for (final reply in _replies.values) {
-      reply.cancel();
-    }
-    super.dispose();
-  }
-
-  void _work(Agent agent, void Function(Agent agent) reply) {
-    agent.state = AgentState.working;
-    _replies.remove(agent.id)?.cancel();
-    _replies[agent.id] = Timer(replyDelay, () {
-      _replies.remove(agent.id);
-      _change(() => reply(agent));
+  void stopSync() {
+    _disconnect();
+    _change(() {
+      syncing = false;
+      _clear();
     });
   }
 
-  void _askPermission(Agent agent) {
-    agent.thread.add(
-      PermissionRequest(
-        'Run the tests?',
-        detail: 'flutter test',
-        options: ['Yes', 'No, and tell Claude what to do differently'],
-      ),
-    );
-    agent.state = AgentState.waitingForPermission;
+  void closeWorkspace(String id) =>
+      _command('close_workspace', {'workspace': id});
+
+  Future<String?> startAgent(String workspaceId) async {
+    final result = await _command('start_agent', {'workspace': workspaceId});
+    final agentId = result?['agent'] as String?;
+    if (agentId == null) return null;
+    await _until(() => agent(agentId) != null);
+    return agentId;
   }
 
-  void _finish(Agent agent) {
-    agent.thread.add(
-      AgentMessage('Done. This is a demo reply from Zorg Remote.'),
-    );
-    agent.state = AgentState.idle;
-    agent.unread = true;
+  void renameAgent(String id, String name) =>
+      _command('rename_agent', {'agent': id, 'name': name});
+
+  void closeAgent(String id) => _command('close_agent', {'agent': id});
+
+  Future<void> markRead(String id) async {
+    if (!connected || !_markingRead.add(id)) return;
+    await _command('mark_read', {'agent': id});
+    _markingRead.remove(id);
   }
 
-  String _newId(String kind) => '$kind-new-${_nextId++}';
+  void send(String id, String text) {
+    _addToThread(id, UserMessage(text));
+    _command('send', {'agent': id, 'text': text});
+  }
 
-  void _update(String id, void Function(Agent agent) change) {
+  void stop(String id) {
+    _addToThread(id, Notice('Interrupted'));
+    _command('stop', {'agent': id});
+  }
+
+  void compact(String id) {
+    _addToThread(id, Notice('Conversation compacted'));
+    _command('compact', {'agent': id});
+  }
+
+  void clear(String id) {
     final agent = this.agent(id);
-    if (agent != null) _change(() => change(agent));
+    if (agent != null) _change(agent.thread.clear);
+    _command('clear', {'agent': id});
   }
 
-  void _updateList(String id, void Function(TaskList list) change) {
-    final list = taskList(id);
-    if (list != null) _change(() => change(list));
+  void answerPermission(String id, PermissionRequest request, String option) =>
+      _change(() => request.answer = option);
+
+  void answerQuestion(String id, Question question, String option) =>
+      _change(() => question.answer = option);
+
+  Future<TaskList?> createTaskList(String workspaceId, String name) async {
+    final result = await _command('create_task_list', {
+      'workspace': workspaceId,
+      'name': name,
+    });
+    final listId = result?['list'] as int?;
+    if (listId == null) return null;
+    await _until(() => taskList(workspaceId, listId) != null);
+    return taskList(workspaceId, listId);
+  }
+
+  void renameTaskList(TaskList list, String name) =>
+      _command('rename_task_list', {..._listOf(list), 'name': name});
+
+  void deleteTaskList(TaskList list) =>
+      _command('delete_task_list', _listOf(list));
+
+  void addTask(TaskList list, String text) =>
+      _command('add_task', {..._listOf(list), 'text': text});
+
+  void editTask(TaskList list, Task task, String text) =>
+      _command('edit_task', {..._listOf(list), 'task': task.id, 'text': text});
+
+  void setTaskDone(TaskList list, Task task, bool done) => _command(
+    'set_task_done',
+    {..._listOf(list), 'task': task.id, 'done': done},
+  );
+
+  void deleteTask(TaskList list, Task task) =>
+      _command('delete_task', {..._listOf(list), 'task': task.id});
+
+  @override
+  void dispose() {
+    _disconnect();
+    _errors.close();
+    super.dispose();
+  }
+
+  Future<void> _open() async {
+    final pairing = this.pairing;
+    if (pairing == null) return;
+    final attempt = ++_attempt;
+    final ZorgConnection connection;
+    try {
+      connection = await _connect(pairing);
+    } on Object {
+      if (attempt == _attempt) _lose();
+      return;
+    }
+    if (attempt != _attempt || !syncing) {
+      connection.close();
+      return;
+    }
+    _connection = connection;
+    _silentBeats = 0;
+    _frames = connection.frames.listen(
+      _receive,
+      onDone: () => _closed(connection),
+      onError: (Object _) => _closed(connection),
+    );
+    _heartbeat = Timer.periodic(_pingEvery, (_) => _beat(connection));
+    connection.send(helloFrame(pairing.token));
+  }
+
+  void _receive(Frame frame) {
+    _silentBeats = 0;
+    switch (frame['type']) {
+      case 'state':
+        _change(() {
+          _apply(ZorgState.fromFrame(frame));
+          connected = true;
+          unreachableSince = null;
+          _failures = 0;
+        });
+      case 'refused':
+        _refused(frame['reason'] as String? ?? 'Zorg refused this phone.');
+      case 'ping':
+        _connection?.send(pongFrame);
+      case 'result':
+        _pending.remove(frame['id'])?.complete(frame);
+    }
+  }
+
+  void _beat(ZorgConnection connection) {
+    if (++_silentBeats >= _silentBeatsLimit) {
+      _closed(connection);
+    } else {
+      connection.send(pingFrame);
+    }
+  }
+
+  void _closed(ZorgConnection connection) {
+    if (connection != _connection) return;
+    _lose();
+  }
+
+  void _lose() {
+    _disconnect();
+    if (!syncing) return;
+    _change(() {
+      connected = false;
+      unreachableSince ??= DateTime.now();
+    });
+    final delay =
+        _reconnectDelays[_failures.clamp(0, _reconnectDelays.length - 1)];
+    _failures++;
+    _reconnect = Timer(Duration(seconds: delay), _open);
+  }
+
+  void _refused(String reason) {
+    _disconnect();
+    pairing = null;
+    storePairing(null);
+    _change(() {
+      refusal = reason;
+      syncing = false;
+      _clear();
+    });
+  }
+
+  void _disconnect() {
+    _attempt++;
+    _reconnect?.cancel();
+    _reconnect = null;
+    _heartbeat?.cancel();
+    _heartbeat = null;
+    _frames?.cancel();
+    _frames = null;
+    _connection?.close();
+    _connection = null;
+    connected = false;
+    for (final pending in _pending.values) {
+      pending.complete({'type': 'result', 'error': _unreachable});
+    }
+    _pending.clear();
+  }
+
+  void _clear() {
+    connected = false;
+    unreachableSince = null;
+    _failures = 0;
+    _workspaces = [];
+    _agents = [];
+    _taskLists = [];
+  }
+
+  void _apply(ZorgState state) {
+    final threads = {for (final agent in _agents) agent.id: agent.thread};
+    for (final agent in state.agents) {
+      agent.thread.addAll(threads[agent.id] ?? const []);
+    }
+    _workspaces = state.workspaces;
+    _agents = state.agents;
+    _taskLists = state.taskLists;
+  }
+
+  Future<Frame?> _command(String name, Map<String, Object?> arguments) async {
+    final connection = _connection;
+    if (connection == null || !connected) {
+      _errors.add(_unreachable);
+      return null;
+    }
+    final id = _nextCommand++;
+    final answer = Completer<Frame>();
+    _pending[id] = answer;
+    connection.send(commandFrame(id, name, arguments));
+    final result = await answer.future;
+    if (result['error'] case final String error) {
+      if (!_errors.isClosed) _errors.add(error);
+      return null;
+    }
+    return result;
+  }
+
+  Future<void> _until(bool Function() condition) async {
+    if (condition()) return;
+    final reached = Completer<void>();
+    void check() {
+      if (condition() && !reached.isCompleted) reached.complete();
+    }
+
+    addListener(check);
+    try {
+      await reached.future.timeout(const Duration(seconds: 5));
+    } on TimeoutException {
+      return;
+    } finally {
+      removeListener(check);
+    }
+  }
+
+  Map<String, Object?> _listOf(TaskList list) => {
+    'workspace': list.workspaceId,
+    'list': list.id,
+  };
+
+  void _addToThread(String id, ThreadEntry entry) {
+    final agent = this.agent(id);
+    if (agent != null) _change(() => agent.thread.add(entry));
   }
 
   void _change(VoidCallback change) {

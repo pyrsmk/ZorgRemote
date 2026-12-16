@@ -36,10 +36,13 @@ class UnreachableBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final since = ZorgScope.of(context).unreachableSince;
-    if (since == null) return const SizedBox.shrink();
+    final session = ZorgScope.of(context);
+    if (session.connected) return const SizedBox.shrink();
+    final since = session.unreachableSince;
     final colors = Catppuccin.of(context);
-    final time = TimeOfDay.fromDateTime(since).format(context);
+    final message = since == null
+        ? 'Connecting to Zorg…'
+        : 'Zorg unreachable since ${TimeOfDay.fromDateTime(since).format(context)}';
     return Container(
       width: double.infinity,
       color: colors.surface0,
@@ -48,7 +51,7 @@ class UnreachableBanner extends StatelessWidget {
         children: [
           Icon(Icons.cloud_off, size: 18, color: colors.peach),
           const SizedBox(width: 12),
-          Expanded(child: Text('Zorg unreachable since $time')),
+          Expanded(child: Text(message)),
         ],
       ),
     );
