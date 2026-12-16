@@ -1,4 +1,4 @@
-package local.zorg.zorg_remote
+package app.zorg_remote
 
 import io.flutter.embedding.android.FlutterActivity
 
