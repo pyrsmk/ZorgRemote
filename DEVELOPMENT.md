@@ -20,4 +20,4 @@
 - `flutter analyze`: checks the code.
 - `flutter test`: runs the tests.
 - `dart format .`: formats the code.
-- `flutter build apk`: builds the release APK in `build/app/outputs/flutter-apk/`.
+- `flutter build apk`: builds the release APK, for arm64 phones only, in `build/app/outputs/flutter-apk/`.

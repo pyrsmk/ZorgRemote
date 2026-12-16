@@ -17,6 +17,13 @@ them.
 - Android only for now, but nothing Android-specific outside `android/` unless a feature requires it: iOS comes later
   from the same code.
 
+## Builds
+
+- Every build targets arm64 only, the processor of the developer's phone: `abiFilters` in
+  `android/app/build.gradle.kts`, kept by `disable-abi-filtering=true` in `android/gradle.properties`, without which the
+  Flutter Gradle plugin puts every ABI back. Add no other ABI.
+- After every APK build, give its download link in the conversation: a Markdown link to its absolute path.
+
 ## Commands
 
 See [DEVELOPMENT.md](DEVELOPMENT.md).
