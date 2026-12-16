@@ -22,7 +22,14 @@ them.
 - Every build targets arm64 only, the processor of the developer's phone: `abiFilters` in
   `android/app/build.gradle.kts`, kept by `disable-abi-filtering=true` in `android/gradle.properties`, without which the
   Flutter Gradle plugin puts every ABI back. Add no other ABI.
-- After every APK build, give its download link in the conversation: a Markdown link to its absolute path.
+- After every APK build, send the APK itself in the conversation as an attached file (`SendUserFile`), not a link to
+  its path: the developer installs it from their phone.
+- The APK sent is always named `ZorgRemote-<version>.apk`, `<version>` being the `version` of `pubspec.yaml` without
+  its build number: build the release APK, then copy `build/app/outputs/flutter-apk/app-release.apk` to
+  `build/app/outputs/flutter-apk/ZorgRemote-<version>.apk` and send that copy.
+- Before building an APK whose app changed since the last one sent, bump the version in `pubspec.yaml`: the patch for
+  fixes only (0.1.0 → 0.1.1), the minor for a new feature (0.1.1 → 0.2.0), and the build number by one each time. An
+  APK without changes keeps its version.
 
 ## Commands
 
