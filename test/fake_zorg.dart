@@ -77,6 +77,7 @@ class DemoState {
     {
       'id': 'zorg',
       'name': 'Zorg',
+      'running': true,
       'projects': [
         {'name': 'Zorg', 'folder': '~/Dev/Zorg', 'branch': 'main'},
         {
@@ -89,6 +90,7 @@ class DemoState {
     {
       'id': 'remote',
       'name': 'Zorg Remote',
+      'running': true,
       'projects': [
         {'name': 'ZorgRemote', 'folder': '~/Dev/ZorgRemote', 'branch': 'main'},
       ],
@@ -96,12 +98,31 @@ class DemoState {
     {
       'id': 'blog',
       'name': 'Blog',
+      'running': true,
       'projects': [
         {'name': 'blog', 'folder': '~/Dev/blog', 'branch': 'draft/zorg-remote'},
         {'name': 'notes', 'folder': '~/Documents/notes', 'branch': null},
       ],
     },
+    {
+      'id': 'notes',
+      'name': 'Notes',
+      'running': false,
+      'projects': [
+        {'name': 'notes', 'folder': '~/Documents/notes', 'branch': null},
+      ],
+    },
+    {
+      'id': 'site',
+      'name': 'Website',
+      'running': false,
+      'projects': [
+        {'name': 'site', 'folder': '~/Dev/site', 'branch': 'main'},
+      ],
+    },
   ];
+
+  final open = ['zorg', 'remote', 'blog', 'notes'];
 
   final agents = <Frame>[
     agentFrame(
@@ -116,6 +137,7 @@ class DemoState {
     agentFrame('remote-ui', 'remote', 'UI', state: 'waiting_for_permission'),
     agentFrame('remote-theme', 'remote', 'Theme'),
     agentFrame('blog-draft', 'blog', 'Draft', state: 'working'),
+    agentFrame('notes-sort', 'notes', 'Sorter', state: 'asleep'),
   ];
 
   final taskLists = <Frame>[
@@ -156,8 +178,32 @@ class DemoState {
 
   Frame frame() => {
     'type': 'state',
-    'workspaces': workspaces,
-    'agents': agents,
-    'task_lists': taskLists,
+    'catalog': [
+      for (final workspace in workspaces)
+        {
+          'id': workspace['id'],
+          'name': workspace['name'],
+          'folders': [
+            for (final project in workspace['projects'] as List)
+              (project as Map)['folder'],
+          ],
+        },
+    ],
+    'workspaces': [
+      for (final id in open)
+        for (final workspace in workspaces)
+          if (workspace['id'] == id)
+            {
+              ...workspace,
+              'agents': [
+                for (final agent in agents)
+                  if (agent['workspace'] == id) {...agent}..remove('workspace'),
+              ],
+              'task_lists': [
+                for (final list in taskLists)
+                  if (list['workspace'] == id) {...list}..remove('workspace'),
+              ],
+            },
+    ],
   };
 }

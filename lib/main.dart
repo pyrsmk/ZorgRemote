@@ -14,6 +14,8 @@ Future<void> main() async {
   final session = ZorgSession(
     connect: WebSocketConnection.connect,
     pairing: await loadPairing(),
+    openWorkspaces: await loadOpenWorkspaces(),
+    agentCommand: await loadAgentCommand(),
   );
   runApp(ZorgRemoteApp(session: session, notifier: LocalNotifier()));
 }

@@ -5,6 +5,7 @@ import 'session.dart';
 import 'theme.dart';
 
 String stateLabel(Agent agent) {
+  if (agent.isAsleep) return 'Asleep';
   if (agent.state == AgentState.waitingForPermission) return 'Permission';
   if (agent.state == AgentState.waitingForAnswer) return 'Question';
   if (agent.isFinishedUnread) return 'Finished';
@@ -97,6 +98,7 @@ Future<String?> askName(
   required String action,
   String label = 'Name',
   String initial = '',
+  bool plain = false,
 }) {
   return showDialog<String>(
     context: context,
@@ -105,6 +107,7 @@ Future<String?> askName(
       action: action,
       label: label,
       initial: initial,
+      plain: plain,
     ),
   );
 }
@@ -115,12 +118,14 @@ class _NameDialog extends StatefulWidget {
     required this.action,
     required this.label,
     required this.initial,
+    required this.plain,
   });
 
   final String title;
   final String action;
   final String label;
   final String initial;
+  final bool plain;
 
   @override
   State<_NameDialog> createState() => _NameDialogState();
@@ -150,7 +155,10 @@ class _NameDialogState extends State<_NameDialog> {
         minLines: 1,
         maxLines: 5,
         keyboardType: TextInputType.text,
-        textCapitalization: TextCapitalization.sentences,
+        autocorrect: !widget.plain,
+        textCapitalization: widget.plain
+            ? TextCapitalization.none
+            : TextCapitalization.sentences,
         decoration: InputDecoration(labelText: widget.label),
         onSubmitted: (_) => _submit(),
       ),
@@ -176,22 +184,6 @@ Future<bool> closeAgent(BuildContext context, Agent agent) async {
   }
   if (!context.mounted) return false;
   ZorgScope.of(context).closeAgent(agent.id);
-  return true;
-}
-
-Future<bool> closeWorkspace(BuildContext context, Workspace workspace) async {
-  final session = ZorgScope.of(context);
-  if (session.agentsOf(workspace.id).any((agent) => agent.isBusy)) {
-    final confirmed = await confirmClose(
-      context,
-      name: workspace.name,
-      detail:
-          'An agent of this workspace is working or waiting for you. '
-          'Closing the workspace ends its agents.',
-    );
-    if (!confirmed) return false;
-  }
-  session.closeWorkspace(workspace.id);
   return true;
 }
 

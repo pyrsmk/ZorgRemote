@@ -14,11 +14,14 @@ Everything in the repository (code, UI strings, README, docs, commit messages) i
   action is a command Zorg answers. The model changes only through Zorg's next `state`, never optimistically.
 - Zorg does not send the agents' conversations yet: an agent's thread only holds what the phone sent it, kept across
   `state` frames by `ZorgSession`.
+- The phone keeps its own list of open workspaces (`connection.dart`, sent in `hello` and with `set_open`); Zorg serves
+  its `catalog` of every workspace and the state of the open ones, whether loaded in its windows or not. Closing a
+  workspace on the phone only removes it from that list. The agent command of the settings is also stored on the phone.
 - Task lists and tasks are identified by their workspace and integer ids, as in Zorg.
 - Tests drive the app through `test/fake_zorg.dart`, a fake connection fed with `state` frames.
-- On the emulator, Zorg's server is reachable at `10.0.2.2`; a pairing can be written into the app's
-  `shared_prefs/FlutterSharedPreferences.xml` (key `flutter.pairing`) with `adb shell run-as app.zorg_remote`, since
-  the emulator has no camera to scan the QR code.
+- On the emulator, Zorg's server is reachable at the Mac's Tailscale address, the only one it listens on; a pairing
+  can be written into the debug app's `shared_prefs/FlutterSharedPreferences.xml` (key `flutter.pairing`) with
+  `adb shell run-as app.zorg_remote`, since the emulator has no camera to scan the QR code.
 
 ## Conventions
 

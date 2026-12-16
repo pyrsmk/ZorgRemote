@@ -69,6 +69,7 @@ class AgentTile extends StatelessWidget {
               text: agent.name,
               style: TextStyle(
                 fontWeight: emphasized ? FontWeight.w600 : FontWeight.normal,
+                color: agent.isAsleep ? colors.overlay0 : null,
               ),
             ),
           ],
@@ -85,7 +86,12 @@ class AgentTile extends StatelessWidget {
         children: [
           Text(
             stateLabel(agent),
-            style: TextStyle(color: colors.stateColor(agent), fontSize: 12),
+            style: TextStyle(
+              color: agent.isAsleep
+                  ? colors.overlay0
+                  : colors.stateColor(agent),
+              fontSize: 12,
+            ),
           ),
           MoreMenu(actions: {'Close': () => closeAgent(context, agent)}),
         ],

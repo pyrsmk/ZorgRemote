@@ -15,11 +15,17 @@ class ZorgSession extends ChangeNotifier {
   ZorgSession({
     required this._connect,
     this.pairing,
+    List<String> openWorkspaces = const [],
+    this.agentCommand = defaultAgentCommand,
     this.storePairing = savePairing,
-  });
+    this.storeOpenWorkspaces = saveOpenWorkspaces,
+    this.storeAgentCommand = saveAgentCommand,
+  }) : _openIds = [...openWorkspaces];
 
   final Connect _connect;
   final Future<void> Function(Pairing? pairing) storePairing;
+  final Future<void> Function(List<String> ids) storeOpenWorkspaces;
+  final Future<void> Function(String command) storeAgentCommand;
   final _errors = StreamController<String>.broadcast();
 
   Pairing? pairing;
@@ -27,7 +33,10 @@ class ZorgSession extends ChangeNotifier {
   bool syncing = false;
   bool connected = false;
   DateTime? unreachableSince;
+  String agentCommand;
 
+  List<String> _openIds;
+  List<CatalogEntry> _catalog = [];
   List<Workspace> _workspaces = [];
   List<Agent> _agents = [];
   List<TaskList> _taskLists = [];
@@ -48,6 +57,11 @@ class ZorgSession extends ChangeNotifier {
   Stream<String> get errors => _errors.stream;
 
   List<Workspace> get workspaces => List.unmodifiable(_workspaces);
+
+  List<String> get openWorkspaces => List.unmodifiable(_openIds);
+
+  List<CatalogEntry> get closedWorkspaces =>
+      _catalog.where((entry) => !_openIds.contains(entry.id)).toList();
 
   List<Agent> get agents => List.unmodifiable(_agents);
 
@@ -93,11 +107,24 @@ class ZorgSession extends ChangeNotifier {
     });
   }
 
+  void openWorkspace(String id) {
+    if (_openIds.contains(id)) return;
+    _setOpen([..._openIds, id]);
+  }
+
   void closeWorkspace(String id) =>
-      _command('close_workspace', {'workspace': id});
+      _setOpen(_openIds.where((open) => open != id).toList());
+
+  void setAgentCommand(String command) {
+    _change(() => agentCommand = command);
+    storeAgentCommand(command);
+  }
 
   Future<String?> startAgent(String workspaceId) async {
-    final result = await _command('start_agent', {'workspace': workspaceId});
+    final result = await _command('start_agent', {
+      'workspace': workspaceId,
+      'agent_command': agentCommand,
+    });
     final agentId = result?['agent'] as String?;
     if (agentId == null) return null;
     await _until(() => agent(agentId) != null);
@@ -203,7 +230,7 @@ class ZorgSession extends ChangeNotifier {
       onError: (Object _) => _closed(connection),
     );
     _heartbeat = Timer.periodic(_pingEvery, (_) => _beat(connection));
-    connection.send(helloFrame(pairing.token));
+    connection.send(helloFrame(pairing.token, _openIds));
   }
 
   void _receive(Frame frame) {
@@ -283,6 +310,7 @@ class ZorgSession extends ChangeNotifier {
     connected = false;
     unreachableSince = null;
     _failures = 0;
+    _catalog = [];
     _workspaces = [];
     _agents = [];
     _taskLists = [];
@@ -293,9 +321,20 @@ class ZorgSession extends ChangeNotifier {
     for (final agent in state.agents) {
       agent.thread.addAll(threads[agent.id] ?? const []);
     }
+    _catalog = state.catalog;
     _workspaces = state.workspaces;
     _agents = state.agents;
     _taskLists = state.taskLists;
+    final existing = {for (final entry in _catalog) entry.id};
+    if (_openIds.every(existing.contains)) return;
+    _openIds = _openIds.where(existing.contains).toList();
+    storeOpenWorkspaces(_openIds);
+  }
+
+  void _setOpen(List<String> ids) {
+    _change(() => _openIds = ids);
+    storeOpenWorkspaces(ids);
+    if (connected) _command('set_open', {'workspaces': ids});
   }
 
   Future<Frame?> _command(String name, Map<String, Object?> arguments) async {

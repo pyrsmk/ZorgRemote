@@ -186,7 +186,7 @@ class _AgentScreenState extends State<AgentScreen> {
                     icon: const Icon(Icons.send),
                     onPressed:
                         session.reachable &&
-                            agent.state == AgentState.idle &&
+                            agent.acceptsMessages &&
                             _message.text.trim().isNotEmpty
                         ? () => _send(agent)
                         : null,

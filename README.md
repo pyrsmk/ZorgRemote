@@ -7,10 +7,13 @@ your private [Tailscale](https://tailscale.com) network.
 ## Features
 
 - Every agent at a glance, the ones waiting for you first.
-- Your workspaces and their agents, live: start, rename and close agents, close workspaces.
+- Your own list of workspaces, opened from any workspace of Zorg, whether it is shown on the Mac or not; closing one
+  on the phone leaves Zorg untouched.
+- The agents of each workspace, live: start, rename and close agents. An asleep workspace wakes when you act on it.
 - The projects of each workspace, with their folder and branch.
 - The task lists of each workspace: add, edit, check and delete tasks; create, rename and delete lists.
 - Write to an agent, stop, compact or clear it.
+- The command that starts an agent is yours to set in the settings (`claude` by default), to use your own profile.
 - Notifications when an agent needs you or finishes.
 - Pairing with Zorg by a QR code; the connection comes back on its own after a network loss.
 
@@ -20,7 +23,8 @@ Zorg Remote is not released yet: see [DEVELOPMENT.md](DEVELOPMENT.md) to build i
 
 1. Run Tailscale on your Mac and on your phone, on the same network.
 2. In Zorg, run the command "Pair Phone": it shows a QR code.
-3. In Zorg Remote, tap "Scan the QR code" and scan it. The phone connects and shows your workspaces and agents.
+3. In Zorg Remote, tap "Scan the QR code" and scan it. The phone connects to Zorg.
+4. In Workspaces, tap + to open the workspaces you want to follow.
 
-"Stop syncing" disconnects the phone and keeps the pairing; "Start syncing" connects again. To pair again, for instance
-after "Unpair Phone" in Zorg, tap "Pair again".
+In Settings, "Stop syncing" disconnects the phone and keeps the pairing; "Start syncing" connects again. To pair again,
+for instance after "Unpair Phone" in Zorg, tap "Pair again".

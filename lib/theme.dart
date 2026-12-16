@@ -73,6 +73,7 @@ class Catppuccin extends ThemeExtension<Catppuccin> {
     if (agent.isWaiting) return peach;
     if (agent.isFinishedUnread) return green;
     if (agent.state == AgentState.working) return blue;
+    if (agent.isAsleep) return surface1;
     return overlay0;
   }
 

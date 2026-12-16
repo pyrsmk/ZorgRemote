@@ -20,8 +20,13 @@ void main() {
     expect(Pairing.fromQrCode('{"host":"100.64.0.1","port":"7676"}'), isNull);
   });
 
-  test('the hello and commands follow version 1 of the protocol', () {
-    expect(helloFrame('abc'), {'type': 'hello', 'token': 'abc', 'version': 1});
+  test('the hello and commands follow version 2 of the protocol', () {
+    expect(helloFrame('abc', ['zorg']), {
+      'type': 'hello',
+      'token': 'abc',
+      'version': 2,
+      'open': ['zorg'],
+    });
     expect(
       commandFrame(4, 'set_task_done', {
         'workspace': 'zorg',
@@ -41,26 +46,49 @@ void main() {
     );
   });
 
-  test('a state frame becomes workspaces, agents and task lists', () {
-    final state = ZorgState.fromFrame(DemoState().frame());
+  test(
+    'a state frame becomes the catalog, workspaces, agents and task lists',
+    () {
+      final state = ZorgState.fromFrame(DemoState().frame());
 
-    final blog = state.workspaces.last;
-    expect(blog.name, 'Blog');
-    expect(blog.projects.first.branch, 'draft/zorg-remote');
-    expect(blog.projects.last.branch, isNull);
+      expect(state.catalog.map((entry) => entry.name), [
+        'Zorg',
+        'Zorg Remote',
+        'Blog',
+        'Notes',
+        'Website',
+      ]);
+      expect(state.catalog.last.folders, ['~/Dev/site']);
+      expect(state.workspaces.map((workspace) => workspace.id), [
+        'zorg',
+        'remote',
+        'blog',
+        'notes',
+      ]);
 
-    final tests = state.agents.first;
-    expect(tests.state, AgentState.waitingForPermission);
-    expect(state.agents[1].isFinishedUnread, isTrue);
-    expect(state.agents[2].state, AgentState.working);
+      final blog = state.workspaces[2];
+      expect(blog.name, 'Blog');
+      expect(blog.running, isTrue);
+      expect(blog.projects.first.branch, 'draft/zorg-remote');
+      expect(blog.projects.last.branch, isNull);
+      expect(state.workspaces.last.running, isFalse);
 
-    final todo = state.taskLists.first;
-    expect(todo.workspaceId, 'zorg');
-    expect(todo.open.map((task) => task.id), [1, 2]);
-    expect(todo.done.single.id, 3);
-    expect(
-      todo.tasks.first.reference,
-      'crates/zorg_terminal_tab/src/tab.rs:878-886',
-    );
-  });
+      final tests = state.agents.first;
+      expect(tests.workspaceId, 'zorg');
+      expect(tests.state, AgentState.waitingForPermission);
+      expect(state.agents[1].isFinishedUnread, isTrue);
+      expect(state.agents[2].state, AgentState.working);
+      expect(state.agents.last.state, AgentState.asleep);
+      expect(state.agents.last.workspaceId, 'notes');
+
+      final todo = state.taskLists.first;
+      expect(todo.workspaceId, 'zorg');
+      expect(todo.open.map((task) => task.id), [1, 2]);
+      expect(todo.done.single.id, 3);
+      expect(
+        todo.tasks.first.reference,
+        'crates/zorg_terminal_tab/src/tab.rs:878-886',
+      );
+    },
+  );
 }

@@ -60,3 +60,28 @@ Future<void> savePairing(Pairing? pairing) async {
     await preferences.setString(_pairingKey, jsonEncode(pairing.toJson()));
   }
 }
+
+const _openWorkspacesKey = 'open_workspaces';
+
+Future<List<String>> loadOpenWorkspaces() async =>
+    (await SharedPreferences.getInstance()).getStringList(_openWorkspacesKey) ??
+    [];
+
+Future<void> saveOpenWorkspaces(List<String> ids) async =>
+    (await SharedPreferences.getInstance()).setStringList(
+      _openWorkspacesKey,
+      ids,
+    );
+
+const defaultAgentCommand = 'claude';
+const _agentCommandKey = 'agent_command';
+
+Future<String> loadAgentCommand() async =>
+    (await SharedPreferences.getInstance()).getString(_agentCommandKey) ??
+    defaultAgentCommand;
+
+Future<void> saveAgentCommand(String command) async =>
+    (await SharedPreferences.getInstance()).setString(
+      _agentCommandKey,
+      command,
+    );

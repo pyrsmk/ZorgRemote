@@ -1,11 +1,35 @@
-enum AgentState { idle, working, waitingForPermission, waitingForAnswer }
+enum AgentState {
+  asleep,
+  idle,
+  working,
+  waitingForPermission,
+  waitingForAnswer,
+}
 
 class Workspace {
-  Workspace({required this.id, required this.name, this.projects = const []});
+  Workspace({
+    required this.id,
+    required this.name,
+    this.running = true,
+    this.projects = const [],
+  });
 
   final String id;
   final String name;
+  final bool running;
   final List<Project> projects;
+}
+
+class CatalogEntry {
+  const CatalogEntry({
+    required this.id,
+    required this.name,
+    this.folders = const [],
+  });
+
+  final String id;
+  final String name;
+  final List<String> folders;
 }
 
 class Project {
@@ -66,7 +90,11 @@ class Agent {
 
   bool get isBusy => state == AgentState.working || isWaiting;
 
+  bool get isAsleep => state == AgentState.asleep;
+
   bool get isFinishedUnread => state == AgentState.idle && unread;
+
+  bool get acceptsMessages => state == AgentState.idle || isAsleep;
 
   String get summary {
     for (final entry in thread.reversed) {

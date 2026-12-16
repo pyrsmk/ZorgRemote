@@ -2,7 +2,7 @@ import 'dart:convert';
 
 import 'model.dart';
 
-const protocolVersion = 1;
+const protocolVersion = 2;
 
 class Pairing {
   const Pairing({required this.host, required this.port, required this.token});
@@ -37,10 +37,11 @@ class Pairing {
 
 typedef Frame = Map<String, Object?>;
 
-Frame helloFrame(String token) => {
+Frame helloFrame(String token, List<String> open) => {
   'type': 'hello',
   'token': token,
   'version': protocolVersion,
+  'open': open,
 };
 
 const Frame pingFrame = {'type': 'ping'};
@@ -56,29 +57,50 @@ Frame commandFrame(int id, String command, Map<String, Object?> arguments) => {
 
 class ZorgState {
   ZorgState({
+    required this.catalog,
     required this.workspaces,
     required this.agents,
     required this.taskLists,
   });
 
-  factory ZorgState.fromFrame(Frame frame) => ZorgState(
-    workspaces: [
-      for (final workspace in frame['workspaces'] as List)
-        _workspace(workspace as Map),
-    ],
-    agents: [for (final agent in frame['agents'] as List) _agent(agent as Map)],
-    taskLists: [
-      for (final list in frame['task_lists'] as List) _taskList(list as Map),
-    ],
-  );
+  factory ZorgState.fromFrame(Frame frame) {
+    final workspaces = [
+      for (final workspace in frame['workspaces'] as List) workspace as Map,
+    ];
+    return ZorgState(
+      catalog: [
+        for (final entry in frame['catalog'] as List)
+          _catalogEntry(entry as Map),
+      ],
+      workspaces: [for (final workspace in workspaces) _workspace(workspace)],
+      agents: [
+        for (final workspace in workspaces)
+          for (final agent in workspace['agents'] as List)
+            _agent(agent as Map, workspace['id'] as String),
+      ],
+      taskLists: [
+        for (final workspace in workspaces)
+          for (final list in workspace['task_lists'] as List)
+            _taskList(list as Map, workspace['id'] as String),
+      ],
+    );
+  }
 
+  final List<CatalogEntry> catalog;
   final List<Workspace> workspaces;
   final List<Agent> agents;
   final List<TaskList> taskLists;
 
+  static CatalogEntry _catalogEntry(Map json) => CatalogEntry(
+    id: json['id'] as String,
+    name: json['name'] as String,
+    folders: [for (final folder in json['folders'] as List) folder as String],
+  );
+
   static Workspace _workspace(Map json) => Workspace(
     id: json['id'] as String,
     name: json['name'] as String,
+    running: json['running'] as bool,
     projects: [
       for (final project in json['projects'] as List)
         Project(
@@ -89,11 +111,12 @@ class ZorgState {
     ],
   );
 
-  static Agent _agent(Map json) => Agent(
+  static Agent _agent(Map json, String workspaceId) => Agent(
     id: json['id'] as String,
-    workspaceId: json['workspace'] as String,
+    workspaceId: workspaceId,
     name: json['name'] as String,
     state: switch (json['state']) {
+      'asleep' => AgentState.asleep,
       'working' => AgentState.working,
       'waiting_for_permission' => AgentState.waitingForPermission,
       _ => AgentState.idle,
@@ -101,9 +124,9 @@ class ZorgState {
     unread: json['unread'] as bool,
   );
 
-  static TaskList _taskList(Map json) => TaskList(
+  static TaskList _taskList(Map json, String workspaceId) => TaskList(
     id: json['id'] as int,
-    workspaceId: json['workspace'] as String,
+    workspaceId: workspaceId,
     name: json['name'] as String,
     tasks: [
       for (final task in json['tasks'] as List)
