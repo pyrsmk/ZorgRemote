@@ -22,9 +22,16 @@ Everything in the repository (code, UI strings, README, docs, commit messages) i
 - The phone keeps its own list of open workspaces (`connection.dart`, sent in `hello` and with `set_open`); Zorg serves
   its `catalog` of every workspace and the state of the open ones, whether loaded in its windows or not. Closing a
   workspace on the phone only removes it from that list. The agent command of the settings is also stored on the phone.
+- Notifications have two sources sharing one id per agent (`notificationId`), so either replaces the other: while
+  connected, `AgentNotifications` (`notifications.dart`) raises them from `state` frames; while no connection is open,
+  Zorg sends Firebase data messages that `push.dart` turns into the same notifications, in the foreground and in the
+  background isolate (`handleBackgroundPush`). The phone registers with its Firebase installation id (FID, the
+  `register()` API, enabled by `firebase_messaging_installation_id_enabled` in the manifest), sent with
+  `register_push` after each hello and when it changes. `android/app/google-services.json` holds no secret.
+- A notification tapped while the app is not syncing starts syncing and opens its agent once Zorg lists it.
 - Task lists and tasks are identified by their workspace and integer ids, as in Zorg.
-- Tests drive the app through `test/fake_zorg.dart`, a fake connection fed with `state` and `thread` frames, and a
-  fake `FilePlatform`.
+- Tests drive the app through `test/fake_zorg.dart`, a fake connection fed with `state` and `thread` frames, a fake
+  `FilePlatform` and a fake `PushTarget`.
 - On the emulator, Zorg's server is reachable at the Mac's Tailscale address, the only one it listens on; a pairing
   can be written into the debug app's `shared_prefs/FlutterSharedPreferences.xml` (key `flutter.pairing`) with
   `adb shell run-as app.zorg_remote`, since the emulator has no camera to scan the QR code.

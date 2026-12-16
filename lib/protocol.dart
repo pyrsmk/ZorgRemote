@@ -2,7 +2,7 @@ import 'dart:convert';
 
 import 'model.dart';
 
-const protocolVersion = 3;
+const protocolVersion = 4;
 
 class Pairing {
   const Pairing({required this.host, required this.port, required this.token});

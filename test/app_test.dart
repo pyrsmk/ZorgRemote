@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -7,6 +8,7 @@ import 'package:zorg_remote/files.dart';
 import 'package:zorg_remote/main.dart';
 import 'package:zorg_remote/notifications.dart';
 import 'package:zorg_remote/protocol.dart';
+import 'package:zorg_remote/push.dart';
 import 'package:zorg_remote/session.dart';
 
 import 'fake_zorg.dart';
@@ -34,6 +36,21 @@ class FakeNotifier implements Notifier {
   Future<void> cancel(int id) async => shown.remove(id);
 }
 
+class FakePush implements PushTarget {
+  final _changes = StreamController<String>.broadcast(sync: true);
+
+  @override
+  String? current;
+
+  @override
+  Stream<String> get changes => _changes.stream;
+
+  void register(String target) {
+    current = target;
+    _changes.add(target);
+  }
+}
+
 class Remote {
   Remote(this.demo, this.zorg, this.notifier);
 
@@ -43,6 +60,7 @@ class Remote {
   final DemoState demo;
   final FakeZorg zorg;
   final FakeNotifier notifier;
+  final push = FakePush();
   Pairing? stored = testPairing;
   List<String>? storedOpen;
   String? storedCommand;
@@ -76,6 +94,7 @@ Future<Remote> launch(
     storePairing: (pairing) async => remote.stored = pairing,
     storeOpenWorkspaces: (ids) async => remote.storedOpen = ids,
     storeAgentCommand: (command) async => remote.storedCommand = command,
+    push: remote.push,
   );
   addTearDown(session.dispose);
   final directory = Directory.systemTemp.createTempSync('zorg_remote_files');
@@ -155,7 +174,7 @@ void main() {
         remote.zorgSide.sent.first,
         helloFrame('secret', ['zorg', 'remote', 'blog', 'notes']),
       );
-      expect(remote.zorgSide.sent.first['version'], 3);
+      expect(remote.zorgSide.sent.first['version'], 4);
       expect(find.text('Connecting to Zorg…'), findsWidgets);
 
       await remote.sendState(tester);
@@ -981,4 +1000,102 @@ void main() {
     await tester.pump();
     expect(remote.notifier.shown, isEmpty);
   });
+
+  testWidgets(
+    'the phone registers for pushes after each hello and when its target changes',
+    (tester) async {
+      final remote = await launch(tester, syncing: false);
+      remote.push.register('fid-1');
+      remote.session.startSync();
+      await tester.pump();
+      expect(remote.zorgSide.commands, isEmpty);
+
+      await remote.sendState(tester);
+      expect(remote.zorgSide.lastCommand, {
+        ...remote.zorgSide.lastCommand,
+        'command': 'register_push',
+        'token': 'fid-1',
+      });
+
+      remote.push.register('fid-2');
+      expect(remote.zorgSide.lastCommand['token'], 'fid-2');
+
+      remote.zorgSide.drop();
+      await tester.pump(const Duration(seconds: 1));
+      await remote.sendState(tester);
+      expect(remote.zorgSide.lastCommand['token'], 'fid-2');
+    },
+  );
+
+  testWidgets(
+    'a push shows, replaces and clears the notification of its agent',
+    (tester) async {
+      final remote = await launch(tester, syncing: false);
+      final id = notificationId('zorg-review');
+      Future<void> push(String kind, String body) => deliverPush(
+        remote.notifier,
+        PushMessage.fromData({
+          'kind': kind,
+          'agent': 'zorg-review',
+          'workspace': 'zorg',
+          'title': 'Zorg',
+          'body': body,
+        })!,
+      );
+
+      await push('needs_you', 'Review: Bash wants to run ls');
+      expect(remote.notifier.shown[id]?.body, 'Review: Bash wants to run ls');
+      await push('finished', 'Review: Agent finished');
+      expect(remote.notifier.shown.keys, [id]);
+      expect(remote.notifier.shown[id]?.title, 'Zorg');
+      expect(remote.notifier.shown[id]?.agentId, 'zorg-review');
+      await push('clear', '');
+      expect(remote.notifier.shown, isEmpty);
+      expect(PushMessage.fromData({'kind': 'other', 'agent': 'x'}), isNull);
+    },
+  );
+
+  testWidgets(
+    'syncing in the background replaces a pushed notification instead of adding one',
+    (tester) async {
+      final remote = await launch(tester, syncing: false);
+      goToBackground(tester);
+      await deliverPush(
+        remote.notifier,
+        const PushMessage(
+          kind: PushKind.needsYou,
+          agentId: 'zorg-review',
+          title: 'Zorg',
+          body: 'Review asks for a permission',
+        ),
+      );
+
+      remote.demo.agent('zorg-review')['state'] = 'waiting_for_permission';
+      remote.session.startSync();
+      await tester.pump();
+      await remote.sendState(tester);
+      Iterable<String> reviewTitles() => remote.notifier.shown.values
+          .where((shown) => shown.agentId == 'zorg-review')
+          .map((shown) => shown.title);
+      expect(reviewTitles(), ['Zorg · Review asks for a permission']);
+
+      remote.demo.agent('zorg-review')['state'] = 'working';
+      await remote.sendState(tester);
+      expect(reviewTitles(), isEmpty);
+    },
+  );
+
+  testWidgets(
+    'tapping a notification while not syncing starts syncing and opens its agent',
+    (tester) async {
+      final remote = await launch(tester, syncing: false);
+      remote.notifier.open('zorg-watch');
+      await tester.pump();
+      expect(remote.session.syncing, isTrue);
+
+      await remote.sendState(tester);
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(AppBar, 'Claude 1'), findsOneWidget);
+    },
+  );
 }

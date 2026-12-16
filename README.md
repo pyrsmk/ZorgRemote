@@ -19,7 +19,9 @@ your private [Tailscale](https://tailscale.com) network.
 - Files the agent mentions open on the phone: images in a zoomable viewer, APKs straight into Android's installer
   (Android asks once to allow installs from Zorg Remote), other files saved to Downloads and opened in a matching app.
 - The command that starts an agent is yours to set in the settings (`claude` by default), to use your own profile.
-- Notifications when an agent needs you or finishes.
+- Notifications when an agent of your open workspaces needs you or finishes, cleared once you have seen it on the
+  phone or on the Mac. They also come while the app is closed or the phone is away from the Mac's network, through
+  Firebase, and tapping one opens the agent.
 - Pairing with Zorg by a QR code; the connection comes back on its own after a network loss.
 
 ## Installation and use
@@ -31,5 +33,6 @@ Zorg Remote is not released yet: see [DEVELOPMENT.md](DEVELOPMENT.md) to build i
 3. In Zorg Remote, tap "Scan the QR code" and scan it. The phone connects to Zorg.
 4. In Workspaces, tap + to open the workspaces you want to follow.
 
-In Settings, "Stop syncing" disconnects the phone and keeps the pairing; "Start syncing" connects again. To pair again,
+In Settings, "Stop syncing" disconnects the phone and keeps the pairing, notifications included; "Start syncing"
+connects again. Notifications stop with "Unpair Phone" in Zorg. To pair again,
 for instance after "Unpair Phone" in Zorg, tap "Pair again".

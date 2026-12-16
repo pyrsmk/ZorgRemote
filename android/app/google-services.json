@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "793587203732",
+    "project_id": "zorg-remote",
+    "storage_bucket": "zorg-remote.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:793587203732:android:e9f0e268ddddcbf032fe81",
+        "android_client_info": {
+          "package_name": "app.zorg_remote"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyC1mK6n1wOkArp4Bhym1lkAwMMLZ_7V5MA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

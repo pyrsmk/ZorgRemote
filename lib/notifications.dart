@@ -21,6 +21,14 @@ abstract interface class Notifier {
 
 enum Attention { permission, question, finished }
 
+int notificationId(String agentId) {
+  var hash = 0x811c9dc5;
+  for (final unit in agentId.codeUnits) {
+    hash = ((hash ^ unit) * 0x01000193) & 0xffffffff;
+  }
+  return hash & 0x7fffffff;
+}
+
 Attention? attentionOf(Agent agent) => switch (agent.state) {
   AgentState.waitingForPermission => Attention.permission,
   AgentState.waitingForAnswer => Attention.question,
@@ -40,7 +48,6 @@ class AgentNotifications {
   final ZorgSession _session;
   final Notifier _notifier;
   final Map<String, Attention?> _attention = {};
-  final Map<String, int> _ids = {};
   final Set<String> _shown = {};
   bool _permissionRequested = false;
 
@@ -87,7 +94,7 @@ class AgentNotifications {
     final who = [?workspace?.name, agent.name].join(' · ');
     _shown.add(agent.id);
     _notifier.show(
-      _ids.putIfAbsent(agent.id, () => _ids.length),
+      notificationId(agent.id),
       title: switch (attention) {
         Attention.permission => '$who asks for a permission',
         Attention.question => '$who asks a question',
@@ -99,7 +106,8 @@ class AgentNotifications {
   }
 
   void _cancel(String agentId) {
-    if (_shown.remove(agentId)) _notifier.cancel(_ids[agentId]!);
+    _shown.remove(agentId);
+    _notifier.cancel(notificationId(agentId));
   }
 }
 
@@ -113,19 +121,22 @@ class LocalNotifier implements Notifier {
       channelDescription: 'Agents that need you or finished',
       importance: Importance.high,
       priority: Priority.high,
+      onlyAlertOnce: true,
     ),
+  );
+
+  Future<void> initialize({ValueChanged<String>? onOpen}) => _plugin.initialize(
+    settings: const InitializationSettings(
+      android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+    ),
+    onDidReceiveNotificationResponse: (response) {
+      if (response.payload case final agentId?) onOpen?.call(agentId);
+    },
   );
 
   @override
   Future<void> start(ValueChanged<String> onOpen) async {
-    await _plugin.initialize(
-      settings: const InitializationSettings(
-        android: AndroidInitializationSettings('@mipmap/ic_launcher'),
-      ),
-      onDidReceiveNotificationResponse: (response) {
-        if (response.payload case final agentId?) onOpen(agentId);
-      },
-    );
+    await initialize(onOpen: onOpen);
     final launch = await _plugin.getNotificationAppLaunchDetails();
     if (launch != null && launch.didNotificationLaunchApp) {
       if (launch.notificationResponse?.payload case final agentId?) {

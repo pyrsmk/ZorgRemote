@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 import 'connection.dart';
 import 'model.dart';
 import 'protocol.dart';
+import 'push.dart';
 
 const _pingEvery = Duration(seconds: 15);
 const _silentBeatsLimit = 2;
@@ -21,13 +22,19 @@ class ZorgSession extends ChangeNotifier {
     this.storePairing = savePairing,
     this.storeOpenWorkspaces = saveOpenWorkspaces,
     this.storeAgentCommand = saveAgentCommand,
-  }) : _openIds = [...openWorkspaces];
+    PushTarget? push,
+  }) : _openIds = [...openWorkspaces],
+       _push = push {
+    _pushChanges = push?.changes.listen(_registerPush);
+  }
 
   final Connect _connect;
   final Future<void> Function(Pairing? pairing) storePairing;
   final Future<void> Function(List<String> ids) storeOpenWorkspaces;
   final Future<void> Function(String command) storeAgentCommand;
   final _errors = StreamController<String>.broadcast();
+  final PushTarget? _push;
+  StreamSubscription<String>? _pushChanges;
 
   Pairing? pairing;
   String? refusal;
@@ -255,6 +262,7 @@ class ZorgSession extends ChangeNotifier {
 
   @override
   void dispose() {
+    _pushChanges?.cancel();
     _disconnect();
     _errors.close();
     super.dispose();
@@ -297,7 +305,7 @@ class ZorgSession extends ChangeNotifier {
           unreachableSince = null;
           _failures = 0;
         });
-        if (reconnected && _watchers.isNotEmpty) _watchLast();
+        if (reconnected) _registered();
       case 'thread':
         _receiveThread(frame);
       case 'file_chunk':
@@ -437,6 +445,15 @@ class ZorgSession extends ChangeNotifier {
     'workspace': list.workspaceId,
     'list': list.id,
   };
+
+  void _registered() {
+    if (_watchers.isNotEmpty) _watchLast();
+    if (_push?.current case final target?) _registerPush(target);
+  }
+
+  void _registerPush(String token) {
+    if (connected) _command('register_push', {'token': token});
+  }
 
   void _watchLast() {
     final agentId = _watchers.lastOrNull;

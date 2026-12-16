@@ -6,22 +6,25 @@ import 'agent_screen.dart';
 import 'connection.dart';
 import 'files.dart';
 import 'notifications.dart';
+import 'push.dart';
 import 'screens.dart';
 import 'session.dart';
 import 'theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  final notifier = LocalNotifier();
   final session = ZorgSession(
     connect: WebSocketConnection.connect,
     pairing: await loadPairing(),
     openWorkspaces: await loadOpenWorkspaces(),
     agentCommand: await loadAgentCommand(),
+    push: await FirebasePush.start(notifier),
   );
   runApp(
     ZorgRemoteApp(
       session: session,
-      notifier: LocalNotifier(),
+      notifier: notifier,
       files: await RemoteFiles.create(session),
     ),
   );
@@ -48,17 +51,20 @@ class _ZorgRemoteAppState extends State<ZorgRemoteApp> {
   final _messenger = GlobalKey<ScaffoldMessengerState>();
   late final AgentNotifications _notifications;
   late final StreamSubscription<String> _errors;
+  String? _agentToOpen;
 
   @override
   void initState() {
     super.initState();
     _notifications = AgentNotifications(widget.session, widget.notifier);
     _errors = widget.session.errors.listen(_showError);
+    widget.session.addListener(_openWhenSynced);
     widget.notifier.start(_openAgent);
   }
 
   @override
   void dispose() {
+    widget.session.removeListener(_openWhenSynced);
     _errors.cancel();
     _notifications.dispose();
     super.dispose();
@@ -71,12 +77,28 @@ class _ZorgRemoteAppState extends State<ZorgRemoteApp> {
   }
 
   void _openAgent(String agentId) {
+    final session = widget.session;
     final navigator = _navigator.currentState;
-    if (navigator == null || widget.session.agent(agentId) == null) return;
+    if (navigator == null || session.agent(agentId) == null) {
+      _agentToOpen = agentId;
+      if (!session.syncing) session.startSync();
+      return;
+    }
+    _agentToOpen = null;
     navigator.popUntil((route) => route.isFirst);
     navigator.push(
       MaterialPageRoute<void>(builder: (_) => AgentScreen(agentId: agentId)),
     );
+  }
+
+  void _openWhenSynced() {
+    final agentId = _agentToOpen;
+    if (agentId == null) return;
+    if (!widget.session.syncing) {
+      _agentToOpen = null;
+    } else if (widget.session.agent(agentId) != null) {
+      _openAgent(agentId);
+    }
   }
 
   @override
