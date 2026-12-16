@@ -49,6 +49,9 @@ Everything in the repository (code, UI strings, README, docs, commit messages) i
 - Every build targets arm64 only, the processor of the developer's phone: `abiFilters` in
   `android/app/build.gradle.kts`, kept by `disable-abi-filtering=true` in `android/gradle.properties`, without which the
   Flutter Gradle plugin puts every ABI back. Add no other ABI.
+- The release lint of the Flutter plugins (`lintVital*` tasks of every Gradle subproject but `app`) is turned off in
+  `android/build.gradle.kts`: Android lint crashes while analyzing firebase_core and fails the release build. The
+  app's own release lint still runs.
 - After every APK build, send the APK itself in the conversation as an attached file (`SendUserFile`), not a link to
   its path: the developer installs it from their phone.
 - The APK sent is always named `ZorgRemote-<version>.apk`, `<version>` being the `version` of `pubspec.yaml` without
