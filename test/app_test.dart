@@ -1,6 +1,9 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:zorg_remote/files.dart';
 import 'package:zorg_remote/main.dart';
 import 'package:zorg_remote/notifications.dart';
 import 'package:zorg_remote/protocol.dart';
@@ -35,6 +38,8 @@ class Remote {
   Remote(this.demo, this.zorg, this.notifier);
 
   late final ZorgSession session;
+  late final RemoteFiles files;
+  final platform = FakeFilePlatform();
   final DemoState demo;
   final FakeZorg zorg;
   final FakeNotifier notifier;
@@ -73,7 +78,16 @@ Future<Remote> launch(
     storeAgentCommand: (command) async => remote.storedCommand = command,
   );
   addTearDown(session.dispose);
-  await tester.pumpWidget(ZorgRemoteApp(session: session, notifier: notifier));
+  final directory = Directory.systemTemp.createTempSync('zorg_remote_files');
+  addTearDown(() => directory.deleteSync(recursive: true));
+  remote.files = RemoteFiles(
+    session: session,
+    directory: directory,
+    platform: remote.platform,
+  );
+  await tester.pumpWidget(
+    ZorgRemoteApp(session: session, notifier: notifier, files: remote.files),
+  );
   if (syncing) {
     session.startSync();
     await tester.pump();
@@ -141,7 +155,7 @@ void main() {
         remote.zorgSide.sent.first,
         helloFrame('secret', ['zorg', 'remote', 'blog', 'notes']),
       );
-      expect(remote.zorgSide.sent.first['version'], 2);
+      expect(remote.zorgSide.sent.first['version'], 3);
       expect(find.text('Connecting to Zorg…'), findsWidgets);
 
       await remote.sendState(tester);
@@ -202,42 +216,329 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(remote.zorgSide.commands, [
-      commandFrame(0, 'mark_read', {'agent': 'zorg-docs'}),
+      commandFrame(0, 'watch_agent', {'agent': 'zorg-docs'}),
+      commandFrame(1, 'mark_read', {'agent': 'zorg-docs'}),
     ]);
 
     remote.zorgSide.answer(remote.zorgSide.lastCommand);
     remote.demo.agent('zorg-docs')['unread'] = false;
     await remote.sendState(tester);
     expect(remote.session.agent('zorg-docs')!.unread, isFalse);
-    expect(remote.zorgSide.commands, hasLength(1));
+    expect(remote.zorgSide.commands, hasLength(2));
   });
 
-  testWidgets('a message goes to the agent and stays in its thread', (
+  testWidgets('an agent shows the thread Zorg sends, while it is open', (
     tester,
   ) async {
     final remote = await launch(tester);
     await tester.tap(tileOf('Review'));
     await tester.pumpAndSettle();
+    expect(remote.zorgSide.lastCommand, {
+      ...remote.zorgSide.lastCommand,
+      'command': 'watch_agent',
+      'agent': 'zorg-review',
+    });
+    expect(find.text('Loading the conversation…'), findsOneWidget);
+
+    remote.zorgSide.receive(
+      threadFrame('zorg-review', [
+        userEntry('u1', 'Review the parser'),
+        assistantEntry('a1', 'The parser is **fine**.'),
+        toolEntry('t1', 'Bash', 'cargo test'),
+      ], truncated: true),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Review the parser'), findsOneWidget);
+    expect(
+      find.textContaining('The parser is', findRichText: true),
+      findsOneWidget,
+    );
+    expect(
+      find.textContaining('cargo test', findRichText: true),
+      findsOneWidget,
+    );
+    expect(find.text('Earlier messages are not shown'), findsOneWidget);
+
+    remote.zorgSide
+      ..receive(
+        threadFrame('zorg-other', [assistantEntry('x', 'Not this agent')]),
+      )
+      ..receive(
+        threadFrame('zorg-review', [
+          assistantEntry('a1', 'The parser is **fine**.'),
+          assistantEntry('a2', 'Done.'),
+        ], reset: false),
+      );
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Done.', findRichText: true), findsOneWidget);
+    expect(
+      find.textContaining('The parser is', findRichText: true),
+      findsOneWidget,
+    );
+    expect(
+      find.textContaining('Not this agent', findRichText: true),
+      findsNothing,
+    );
+
+    remote.zorgSide.receive(
+      threadFrame('zorg-review', [
+        toolEntry('t1', 'Bash', 'cargo test --all', error: true),
+      ], reset: false),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining('cargo test --all', findRichText: true),
+      findsOneWidget,
+    );
+    expect(remote.session.thread('zorg-review')!.entries.first.id, 'u1');
+    final tool = remote.session.thread('zorg-review')!.entries[2];
+    expect(tool.id, 't1');
+    expect(tool.error, isTrue);
+    expect(remote.session.thread('zorg-review')!.entries, hasLength(4));
+
+    remote.zorgSide.receive(
+      threadFrame('zorg-review', [userEntry('u9', 'After a clear')]),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Review the parser'), findsNothing);
+    expect(find.text('After a clear'), findsOneWidget);
 
     await tester.enterText(find.byType(TextField), 'Check the docs too');
     await tester.pump();
     await tester.tap(find.byTooltip('Send'));
     await tester.pump();
-
     expect(remote.zorgSide.lastCommand, {
       ...remote.zorgSide.lastCommand,
       'command': 'send',
       'agent': 'zorg-review',
       'text': 'Check the docs too',
     });
+    expect(find.text('Check the docs too'), findsNothing);
+
     remote.demo.agent('zorg-review')['state'] = 'working';
     await remote.sendState(tester);
-    expect(find.text('Check the docs too'), findsOneWidget);
-
     await tester.tap(find.byTooltip('Stop'));
     await tester.pump();
     expect(remote.zorgSide.lastCommand['command'], 'stop');
-    expect(find.text('Interrupted'), findsOneWidget);
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(remote.zorgSide.lastCommand, {
+      ...remote.zorgSide.lastCommand,
+      'command': 'watch_agent',
+      'agent': null,
+    });
+  });
+
+  testWidgets('an open agent is watched again after a reconnection', (
+    tester,
+  ) async {
+    final remote = await launch(tester);
+    await tester.tap(tileOf('Review'));
+    await tester.pumpAndSettle();
+    remote.zorgSide.drop();
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(remote.zorg.connections, hasLength(2));
+
+    await remote.sendState(tester);
+    expect(remote.zorgSide.commands.single, {
+      ...remote.zorgSide.commands.single,
+      'command': 'watch_agent',
+      'agent': 'zorg-review',
+    });
+  });
+
+  testWidgets('a permission the agent asks for is answered from its card', (
+    tester,
+  ) async {
+    final remote = await launch(tester);
+    remote.demo.agent('zorg-review')
+      ..['state'] = 'waiting_for_permission'
+      ..['request'] = {
+        'kind': 'permission',
+        'id': 'toolu_rm',
+        'tool': 'Bash',
+        'summary': 'rm -rf build',
+        'options': ['Yes', "Yes, and don't ask again", 'No'],
+      };
+    await remote.sendState(tester);
+    expect(
+      find.descendant(
+        of: tileOf('Review'),
+        matching: find.text('Bash: rm -rf build'),
+      ),
+      findsOneWidget,
+    );
+
+    await tester.tap(tileOf('Review'));
+    await tester.pumpAndSettle();
+    remote.zorgSide.receive(threadFrame('zorg-review', []));
+    await tester.pumpAndSettle();
+    expect(find.text('Allow Bash?'), findsOneWidget);
+    expect(find.text('rm -rf build'), findsOneWidget);
+
+    await tester.tap(find.text('No'));
+    await tester.pump();
+    expect(remote.zorgSide.lastCommand, {
+      ...remote.zorgSide.lastCommand,
+      'command': 'answer',
+      'agent': 'zorg-review',
+      'request': 'toolu_rm',
+      'choice': 2,
+    });
+    remote.zorgSide.answer(remote.zorgSide.lastCommand);
+    await tester.pump();
+    expect(find.text('Answer sent'), findsOneWidget);
+  });
+
+  testWidgets('questions are answered with their choices, or in words', (
+    tester,
+  ) async {
+    final remote = await launch(tester);
+    Frame question(String text, List<String> options, {bool multi = false}) => {
+      'question': text,
+      'multi': multi,
+      'options': [
+        for (final option in options)
+          {'label': option, 'description': '$option, explained'},
+      ],
+    };
+    remote.demo.agent('zorg-review')
+      ..['state'] = 'waiting_for_permission'
+      ..['request'] = {
+        'kind': 'question',
+        'id': 'toolu_ask',
+        'questions': [
+          question('Which theme?', ['Latte', 'Mocha']),
+          question('Which parts?', ['Tabs', 'Panels', 'Menus'], multi: true),
+        ],
+      };
+    await remote.sendState(tester);
+    expect(
+      find.descendant(of: tileOf('Review'), matching: find.text('Question')),
+      findsOneWidget,
+    );
+    await tester.tap(tileOf('Review'));
+    await tester.pumpAndSettle();
+    remote.zorgSide.receive(threadFrame('zorg-review', []));
+    await tester.pumpAndSettle();
+    expect(find.text('Mocha, explained'), findsOneWidget);
+    expect(
+      find.text('Or answer the unpicked questions in your own words'),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.text('Mocha'));
+    await tester.tap(find.text('Menus'));
+    await tester.tap(find.text('Tabs'));
+    await tester.pump();
+    await tester.ensureVisible(find.text('Answer'));
+    await tester.tap(find.text('Answer'));
+    await tester.pump();
+    expect(remote.zorgSide.lastCommand, {
+      ...remote.zorgSide.lastCommand,
+      'command': 'answer',
+      'agent': 'zorg-review',
+      'request': 'toolu_ask',
+      'choices': [
+        [1],
+        [0, 2],
+      ],
+    });
+
+    remote.demo.agent('zorg-review')['request'] = {
+      'kind': 'question',
+      'id': 'toolu_ask2',
+      'questions': [
+        question('Which theme?', ['Latte', 'Mocha']),
+        question('Which release name?', []),
+      ],
+    };
+    await remote.sendState(tester);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Latte'));
+    await tester.pump();
+    await tester.ensureVisible(find.text('Answer'));
+    expect(
+      tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
+      isNull,
+    );
+    await tester.enterText(find.byType(TextField).first, 'Velvet');
+    await tester.pump();
+    await tester.tap(find.text('Answer'));
+    await tester.pump();
+    expect(remote.zorgSide.lastCommand, {
+      ...remote.zorgSide.lastCommand,
+      'command': 'answer',
+      'agent': 'zorg-review',
+      'request': 'toolu_ask2',
+      'choices': [
+        [0],
+        <int>[],
+      ],
+      'text': 'Velvet',
+    });
+
+    remote.demo.agent('zorg-review')['request'] = {
+      'kind': 'question',
+      'id': 'toolu_ask3',
+      'questions': [
+        question('Which name?', ['Zorg', 'Zorg Remote']),
+      ],
+    };
+    await remote.sendState(tester);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).first, 'Zorg Mobile');
+    await tester.pump();
+    await tester.ensureVisible(find.text('Answer'));
+    await tester.tap(find.text('Answer'));
+    await tester.pump();
+    expect(remote.zorgSide.lastCommand, {
+      ...remote.zorgSide.lastCommand,
+      'command': 'answer',
+      'agent': 'zorg-review',
+      'request': 'toolu_ask3',
+      'text': 'Zorg Mobile',
+    });
+    expect(remote.zorgSide.lastCommand.containsKey('choices'), isFalse);
+  });
+
+  testWidgets('files of the thread show as chips and images as thumbnails', (
+    tester,
+  ) async {
+    final remote = await launch(tester);
+    await tester.tap(tileOf('Review'));
+    await tester.pumpAndSettle();
+    remote.zorgSide.receive(
+      threadFrame('zorg-review', [
+        assistantEntry(
+          'a1',
+          'Here they are.',
+          files: [
+            fileFrame('/tmp/shot.png', 2048, 'image/png'),
+            fileFrame(
+              '/tmp/ZorgRemote-0.3.0.apk',
+              25 * 1024 * 1024,
+              'application/vnd.android.package-archive',
+            ),
+          ],
+        ),
+      ]),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('shot.png'), findsOneWidget);
+    expect(
+      find.textContaining('ZorgRemote-0.3.0.apk', findRichText: true),
+      findsOneWidget,
+    );
+    expect(find.byIcon(Icons.android), findsOneWidget);
+
+    await tester.tap(find.text('shot.png'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.widgetWithText(AppBar, 'shot.png'), findsOneWidget);
+    expect(remote.platform.saved, isEmpty);
   });
 
   testWidgets('closing a busy agent asks first, an idle one closes at once', (

@@ -4,6 +4,7 @@ import 'dart:async';
 
 import 'agent_screen.dart';
 import 'connection.dart';
+import 'files.dart';
 import 'notifications.dart';
 import 'screens.dart';
 import 'session.dart';
@@ -17,7 +18,13 @@ Future<void> main() async {
     openWorkspaces: await loadOpenWorkspaces(),
     agentCommand: await loadAgentCommand(),
   );
-  runApp(ZorgRemoteApp(session: session, notifier: LocalNotifier()));
+  runApp(
+    ZorgRemoteApp(
+      session: session,
+      notifier: LocalNotifier(),
+      files: await RemoteFiles.create(session),
+    ),
+  );
 }
 
 class ZorgRemoteApp extends StatefulWidget {
@@ -25,10 +32,12 @@ class ZorgRemoteApp extends StatefulWidget {
     super.key,
     required this.session,
     required this.notifier,
+    required this.files,
   });
 
   final ZorgSession session;
   final Notifier notifier;
+  final RemoteFiles files;
 
   @override
   State<ZorgRemoteApp> createState() => _ZorgRemoteAppState();
@@ -74,14 +83,17 @@ class _ZorgRemoteAppState extends State<ZorgRemoteApp> {
   Widget build(BuildContext context) {
     return ZorgScope(
       session: widget.session,
-      child: MaterialApp(
-        title: 'Zorg Remote',
-        navigatorKey: _navigator,
-        scaffoldMessengerKey: _messenger,
-        debugShowCheckedModeBanner: false,
-        theme: Catppuccin.latte.themeData(Brightness.light),
-        darkTheme: Catppuccin.mocha.themeData(Brightness.dark),
-        home: const RootScreen(),
+      child: FilesScope(
+        files: widget.files,
+        child: MaterialApp(
+          title: 'Zorg Remote',
+          navigatorKey: _navigator,
+          scaffoldMessengerKey: _messenger,
+          debugShowCheckedModeBanner: false,
+          theme: Catppuccin.latte.themeData(Brightness.light),
+          darkTheme: Catppuccin.mocha.themeData(Brightness.dark),
+          home: const RootScreen(),
+        ),
       ),
     );
   }

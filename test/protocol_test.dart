@@ -5,6 +5,17 @@ import 'package:zorg_remote/protocol.dart';
 import 'fake_zorg.dart';
 
 void main() {
+  test('the last line of an agent is shown without its Markdown', () {
+    expect(
+      plainText('## Here it is: **the picker** works in `my_file.dart`'),
+      'Here it is: the picker works in my_file.dart',
+    );
+    expect(
+      plainText('- see [the docs](https://x.y) and *this*'),
+      'see the docs and this',
+    );
+  });
+
   test('a QR code of Zorg gives the address and token of its pairing', () {
     final pairing = Pairing.fromQrCode(
       '{"host":"100.64.0.1","port":7676,"token":"abc"}',
@@ -20,11 +31,11 @@ void main() {
     expect(Pairing.fromQrCode('{"host":"100.64.0.1","port":"7676"}'), isNull);
   });
 
-  test('the hello and commands follow version 2 of the protocol', () {
+  test('the hello and commands follow version 3 of the protocol', () {
     expect(helloFrame('abc', ['zorg']), {
       'type': 'hello',
       'token': 'abc',
-      'version': 2,
+      'version': 3,
       'open': ['zorg'],
     });
     expect(
@@ -91,4 +102,80 @@ void main() {
       );
     },
   );
+
+  test('an agent waiting for a question is told apart from a permission', () {
+    final demo = DemoState();
+    demo.agent('zorg-tests')['request'] = {
+      'kind': 'permission',
+      'tool': 'Bash',
+      'summary': 'cargo test',
+      'options': ['Yes', 'No'],
+    };
+    demo.agent('remote-ui')['request'] = {
+      'kind': 'question',
+      'id': 'toolu_1',
+      'questions': [
+        {
+          'question': 'Which theme?',
+          'header': 'Theme',
+          'multi': true,
+          'options': [
+            {'label': 'Latte', 'description': 'Light'},
+            {'label': 'Mocha'},
+          ],
+        },
+      ],
+    };
+    demo.agent('zorg-review')['last'] = 'All good.';
+    final state = ZorgState.fromFrame(demo.frame());
+    Agent agent(String id) => state.agents.firstWhere((a) => a.id == id);
+
+    final permission = agent('zorg-tests');
+    expect(permission.state, AgentState.waitingForPermission);
+    expect(permission.summary, 'Bash: cargo test');
+    expect((permission.request! as PermissionRequest).options, ['Yes', 'No']);
+
+    final question = agent('remote-ui');
+    expect(question.state, AgentState.waitingForAnswer);
+    final asked = (question.request! as QuestionRequest).questions.single;
+    expect(asked.multi, isTrue);
+    expect(asked.header, 'Theme');
+    expect(question.request!.id, 'toolu_1');
+    expect(permission.request!.id, isNull);
+    expect(asked.options.first.description, 'Light');
+    expect(asked.options.last.description, isNull);
+
+    expect(agent('zorg-review').summary, 'All good.');
+    expect(agent('zorg-docs').request, isNull);
+  });
+
+  test('a thread entry keeps its role, tool and files', () {
+    final tool = threadEntry(
+      toolEntry('t1', 'Edit', 'lib/a.dart', error: true),
+    );
+    expect(tool.role, EntryRole.tool);
+    expect(tool.tool, 'Edit');
+    expect(tool.summary, 'lib/a.dart');
+    expect(tool.error, isTrue);
+
+    final answer = threadEntry(
+      assistantEntry(
+        'a1',
+        'See the APK.',
+        files: [
+          fileFrame(
+            '/build/ZorgRemote-0.3.0.apk',
+            42,
+            'application/vnd.android.package-archive',
+          ),
+          fileFrame('/tmp/shot.png', 7, 'image/png'),
+        ],
+      ),
+    );
+    expect(answer.role, EntryRole.assistant);
+    expect(answer.time, DateTime.utc(2026, 12, 16, 10, 0, 1));
+    expect(answer.files.first.isApk, isTrue);
+    expect(answer.files.first.name, 'ZorgRemote-0.3.0.apk');
+    expect(answer.files.last.isImage, isTrue);
+  });
 }

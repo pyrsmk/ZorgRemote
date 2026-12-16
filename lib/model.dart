@@ -74,15 +74,17 @@ class Agent {
     required this.name,
     this.state = AgentState.idle,
     this.unread = false,
-    List<ThreadEntry>? thread,
-  }) : thread = thread ?? [];
+    this.request,
+    this.last,
+  });
 
   final String id;
   final String workspaceId;
   final String name;
   final AgentState state;
   final bool unread;
-  final List<ThreadEntry> thread;
+  final AgentRequest? request;
+  final String? last;
 
   bool get isWaiting =>
       state == AgentState.waitingForPermission ||
@@ -96,93 +98,114 @@ class Agent {
 
   bool get acceptsMessages => state == AgentState.idle || isAsleep;
 
-  String get summary {
-    for (final entry in thread.reversed) {
-      final text = entry.summary;
-      if (text != null) return text;
-    }
-    return '';
-  }
+  String get summary => request?.description ?? last ?? '';
 }
 
-sealed class ThreadEntry {
-  String? get summary;
+sealed class AgentRequest {
+  AgentRequest(this.key, {this.id});
+
+  final String key;
+  final String? id;
+
+  String get description;
 }
 
-class UserMessage extends ThreadEntry {
-  UserMessage(this.text);
+class PermissionRequest extends AgentRequest {
+  PermissionRequest(
+    super.key, {
+    super.id,
+    required this.tool,
+    required this.summary,
+    required this.options,
+  });
 
-  final String text;
-
-  @override
-  String get summary => text;
-}
-
-class AgentMessage extends ThreadEntry {
-  AgentMessage(this.text);
-
-  final String text;
-
-  @override
-  String get summary => text;
-}
-
-class ToolAction extends ThreadEntry {
-  ToolAction(this.title, {this.detail});
-
-  final String title;
-  final ActionDetail? detail;
-
-  @override
-  String get summary => title;
-}
-
-sealed class ActionDetail {}
-
-class DiffDetail extends ActionDetail {
-  DiffDetail(this.lines);
-
-  final List<String> lines;
-
-  int get added => lines.where((line) => line.startsWith('+')).length;
-
-  int get removed => lines.where((line) => line.startsWith('-')).length;
-}
-
-class OutputDetail extends ActionDetail {
-  OutputDetail(this.text);
-
-  final String text;
-}
-
-class PermissionRequest extends ThreadEntry {
-  PermissionRequest(this.prompt, {required this.detail, required this.options});
-
-  final String prompt;
-  final String detail;
+  final String tool;
+  final String summary;
   final List<String> options;
-  String? answer;
 
   @override
-  String get summary => answer == null ? prompt : '$prompt $answer';
+  String get description => summary.isEmpty ? tool : '$tool: $summary';
 }
 
-class Question extends ThreadEntry {
-  Question(this.question, {required this.options});
+class QuestionRequest extends AgentRequest {
+  QuestionRequest(super.key, {super.id, required this.questions});
+
+  final List<RequestQuestion> questions;
+
+  @override
+  String get description => questions.map((q) => q.question).join(' · ');
+}
+
+class RequestQuestion {
+  const RequestQuestion({
+    required this.question,
+    required this.options,
+    this.header,
+    this.multi = false,
+  });
 
   final String question;
-  final List<String> options;
-  String? answer;
-
-  @override
-  String get summary => question;
+  final String? header;
+  final List<QuestionOption> options;
+  final bool multi;
 }
 
-class Notice extends ThreadEntry {
-  Notice(this.text);
+class QuestionOption {
+  const QuestionOption({required this.label, this.description});
 
+  final String label;
+  final String? description;
+}
+
+enum EntryRole { user, assistant, tool }
+
+class ThreadEntry {
+  const ThreadEntry({
+    required this.id,
+    required this.role,
+    this.text = '',
+    this.time,
+    this.tool,
+    this.summary,
+    this.error = false,
+    this.files = const [],
+  });
+
+  final String id;
+  final EntryRole role;
   final String text;
+  final DateTime? time;
+  final String? tool;
+  final String? summary;
+  final bool error;
+  final List<RemoteFile> files;
+}
 
-  @override
-  String? get summary => null;
+class AgentThread {
+  AgentThread(this.agentId);
+
+  final String agentId;
+  final List<ThreadEntry> entries = [];
+  bool truncated = false;
+  bool received = false;
+}
+
+class RemoteFile {
+  const RemoteFile({
+    required this.path,
+    required this.name,
+    required this.size,
+    required this.mime,
+  });
+
+  final String path;
+  final String name;
+  final int size;
+  final String mime;
+
+  bool get isImage => mime.startsWith('image/');
+
+  bool get isApk =>
+      mime == 'application/vnd.android.package-archive' ||
+      name.toLowerCase().endsWith('.apk');
 }

@@ -12,13 +12,19 @@ Everything in the repository (code, UI strings, README, docs, commit messages) i
   `connection.dart`. A change of the protocol is made on both sides at once.
 - The screens only go through `ZorgSession`: it applies each `state` frame Zorg pushes as the whole model, and every
   action is a command Zorg answers. The model changes only through Zorg's next `state`, never optimistically.
-- Zorg does not send the agents' conversations yet: an agent's thread only holds what the phone sent it, kept across
-  `state` frames by `ZorgSession`.
+- An agent's thread comes from Zorg, which reads Claude Code's transcript: the open agent screen watches its agent
+  (`watch_agent`, again after a reconnection) and `ZorgSession` keeps only that one thread, reset or extended by
+  `thread` frames. The phone never adds to it. A pending permission or question is the agent's `request` in the state,
+  answered with `answer`.
+- Files come in `file_chunk` frames after the `fetch_file` result; `RemoteFiles` (`files.dart`) caches them in the
+  app's cache folder and hands them to `FilePlatform`, whose Android side is the `app.zorg_remote/files` channel of
+  `MainActivity` (installer, Downloads, chooser) with its `FileProvider`. Keep platform code behind that interface.
 - The phone keeps its own list of open workspaces (`connection.dart`, sent in `hello` and with `set_open`); Zorg serves
   its `catalog` of every workspace and the state of the open ones, whether loaded in its windows or not. Closing a
   workspace on the phone only removes it from that list. The agent command of the settings is also stored on the phone.
 - Task lists and tasks are identified by their workspace and integer ids, as in Zorg.
-- Tests drive the app through `test/fake_zorg.dart`, a fake connection fed with `state` frames.
+- Tests drive the app through `test/fake_zorg.dart`, a fake connection fed with `state` and `thread` frames, and a
+  fake `FilePlatform`.
 - On the emulator, Zorg's server is reachable at the Mac's Tailscale address, the only one it listens on; a pairing
   can be written into the debug app's `shared_prefs/FlutterSharedPreferences.xml` (key `flutter.pairing`) with
   `adb shell run-as app.zorg_remote`, since the emulator has no camera to scan the QR code.

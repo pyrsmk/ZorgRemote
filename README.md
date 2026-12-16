@@ -12,7 +12,12 @@ your private [Tailscale](https://tailscale.com) network.
 - The agents of each workspace, live: start, rename and close agents. An asleep workspace wakes when you act on it.
 - The projects of each workspace, with their folder and branch.
 - The task lists of each workspace: add, edit, check and delete tasks; create, rename and delete lists.
-- Write to an agent, stop, compact or clear it.
+- The conversation of each agent, as Claude Code writes it: your messages, its answers in Markdown and the tools it
+  runs.
+- Answer an agent from the phone: allow or deny a permission, pick the answers to its questions or reply in your own
+  words. Write to it, stop, compact or clear it.
+- Files the agent mentions open on the phone: images in a zoomable viewer, APKs straight into Android's installer
+  (Android asks once to allow installs from Zorg Remote), other files saved to Downloads and opened in a matching app.
 - The command that starts an agent is yours to set in the settings (`claude` by default), to use your own profile.
 - Notifications when an agent needs you or finishes.
 - Pairing with Zorg by a QR code; the connection comes back on its own after a network loss.

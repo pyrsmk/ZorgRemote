@@ -76,11 +76,14 @@ class AgentTile extends StatelessWidget {
         ),
         overflow: TextOverflow.ellipsis,
       ),
-      subtitle: Text(
-        agent.summary,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-      ),
+      subtitle: agent.summary.isEmpty
+          ? null
+          : Text(
+              agent.summary,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: agent.isWaiting ? TextStyle(color: colors.peach) : null,
+            ),
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [

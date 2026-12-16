@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/widgets.dart';
 
@@ -50,7 +51,10 @@ class ZorgSession extends ChangeNotifier {
   int _failures = 0;
   int _nextCommand = 0;
   final Map<int, Completer<Frame>> _pending = {};
+  final Map<int, _Download> _downloads = {};
   final Set<String> _markingRead = {};
+  final List<String> _watchers = [];
+  AgentThread? _thread;
 
   bool get reachable => connected;
 
@@ -77,6 +81,9 @@ class ZorgSession extends ChangeNotifier {
   List<TaskList> taskListsOf(String workspaceId) =>
       _taskLists.where((list) => list.workspaceId == workspaceId).toList()
         ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+
+  AgentThread? thread(String agentId) =>
+      _thread?.agentId == agentId ? _thread : null;
 
   TaskList? taskList(String workspaceId, int id) => _taskLists
       .where((list) => list.workspaceId == workspaceId && list.id == id)
@@ -142,32 +149,78 @@ class ZorgSession extends ChangeNotifier {
     _markingRead.remove(id);
   }
 
-  void send(String id, String text) {
-    _addToThread(id, UserMessage(text));
-    _command('send', {'agent': id, 'text': text});
+  void send(String id, String text) =>
+      _command('send', {'agent': id, 'text': text});
+
+  void stop(String id) => _command('stop', {'agent': id});
+
+  void compact(String id) => _command('compact', {'agent': id});
+
+  void clear(String id) => _command('clear', {'agent': id});
+
+  Future<bool> answerPermission(
+    String id,
+    PermissionRequest request,
+    int choice,
+  ) async =>
+      await _command('answer', {
+        'agent': id,
+        'request': ?request.id,
+        'choice': choice,
+      }) !=
+      null;
+
+  Future<bool> answerQuestion(
+    String id,
+    QuestionRequest request, {
+    List<List<int>>? choices,
+    String? text,
+  }) async =>
+      await _command('answer', {
+        'agent': id,
+        'request': ?request.id,
+        'choices': ?choices,
+        'text': ?text,
+      }) !=
+      null;
+
+  void watch(String agentId) {
+    _watchers.add(agentId);
+    _watchLast();
   }
 
-  void stop(String id) {
-    _addToThread(id, Notice('Interrupted'));
-    _command('stop', {'agent': id});
+  void unwatch(String agentId) {
+    final index = _watchers.lastIndexOf(agentId);
+    if (index < 0) return;
+    _watchers.removeAt(index);
+    _watchLast();
   }
 
-  void compact(String id) {
-    _addToThread(id, Notice('Conversation compacted'));
-    _command('compact', {'agent': id});
+  Future<void> fetchFile(
+    String path, {
+    required void Function(List<int> data) onData,
+    void Function(int received, int size)? onProgress,
+  }) async {
+    final connection = _connection;
+    if (connection == null || !connected) {
+      throw const FileFetchError(_unreachable);
+    }
+    final id = _nextCommand++;
+    final download = _downloads[id] = _Download(onData, onProgress);
+    final answer = Completer<Frame>();
+    _pending[id] = answer;
+    connection.send(commandFrame(id, 'fetch_file', {'path': path}));
+    final result = await answer.future;
+    if (result['error'] case final String error) {
+      _downloads.remove(id);
+      throw FileFetchError(error);
+    }
+    if (download.size == 0) {
+      _downloads.remove(id);
+      download.done.complete();
+    }
+    return download.done.future;
   }
-
-  void clear(String id) {
-    final agent = this.agent(id);
-    if (agent != null) _change(agent.thread.clear);
-    _command('clear', {'agent': id});
-  }
-
-  void answerPermission(String id, PermissionRequest request, String option) =>
-      _change(() => request.answer = option);
-
-  void answerQuestion(String id, Question question, String option) =>
-      _change(() => question.answer = option);
 
   Future<TaskList?> createTaskList(String workspaceId, String name) async {
     final result = await _command('create_task_list', {
@@ -237,17 +290,24 @@ class ZorgSession extends ChangeNotifier {
     _silentBeats = 0;
     switch (frame['type']) {
       case 'state':
+        final reconnected = !connected;
         _change(() {
           _apply(ZorgState.fromFrame(frame));
           connected = true;
           unreachableSince = null;
           _failures = 0;
         });
+        if (reconnected && _watchers.isNotEmpty) _watchLast();
+      case 'thread':
+        _receiveThread(frame);
+      case 'file_chunk':
+        _receiveChunk(frame);
       case 'refused':
         _refused(frame['reason'] as String? ?? 'Zorg refused this phone.');
       case 'ping':
         _connection?.send(pongFrame);
       case 'result':
+        _downloads[frame['id']]?.size = frame['size'] as int? ?? 0;
         _pending.remove(frame['id'])?.complete(frame);
     }
   }
@@ -304,6 +364,10 @@ class ZorgSession extends ChangeNotifier {
       pending.complete({'type': 'result', 'error': _unreachable});
     }
     _pending.clear();
+    for (final download in _downloads.values) {
+      download.done.completeError(const FileFetchError(_unreachable));
+    }
+    _downloads.clear();
   }
 
   void _clear() {
@@ -314,13 +378,10 @@ class ZorgSession extends ChangeNotifier {
     _workspaces = [];
     _agents = [];
     _taskLists = [];
+    _thread = null;
   }
 
   void _apply(ZorgState state) {
-    final threads = {for (final agent in _agents) agent.id: agent.thread};
-    for (final agent in state.agents) {
-      agent.thread.addAll(threads[agent.id] ?? const []);
-    }
     _catalog = state.catalog;
     _workspaces = state.workspaces;
     _agents = state.agents;
@@ -377,9 +438,53 @@ class ZorgSession extends ChangeNotifier {
     'list': list.id,
   };
 
-  void _addToThread(String id, ThreadEntry entry) {
-    final agent = this.agent(id);
-    if (agent != null) _change(() => agent.thread.add(entry));
+  void _watchLast() {
+    final agentId = _watchers.lastOrNull;
+    if (_thread?.agentId != agentId) {
+      _thread = agentId == null ? null : AgentThread(agentId);
+    }
+    if (connected) _command('watch_agent', {'agent': agentId});
+  }
+
+  void _receiveThread(Frame frame) {
+    final thread = _thread;
+    if (thread == null || frame['agent'] != thread.agentId) return;
+    final entries = [
+      for (final entry in (frame['entries'] as List).cast<Map>())
+        threadEntry(entry),
+    ];
+    _change(() {
+      if (frame['reset'] == true) {
+        thread.entries
+          ..clear()
+          ..addAll(entries);
+        thread.truncated = frame['truncated'] == true;
+      } else {
+        for (final entry in entries) {
+          final index = thread.entries.indexWhere((e) => e.id == entry.id);
+          if (index < 0) {
+            thread.entries.add(entry);
+          } else {
+            thread.entries[index] = entry;
+          }
+        }
+      }
+      thread.received = true;
+    });
+  }
+
+  void _receiveChunk(Frame frame) {
+    final id = frame['request'];
+    final download = _downloads[id];
+    if (download == null) return;
+    final data = base64Decode(frame['data'] as String? ?? '');
+    download.received += data.length;
+    download.onData(data);
+    download.onProgress?.call(download.received, download.size);
+    if (frame['last'] == true) {
+      _downloads.remove(id);
+      download.done.complete();
+    }
   }
 
   void _change(VoidCallback change) {
@@ -397,4 +502,28 @@ class ZorgScope extends InheritedNotifier<ZorgSession> {
 
   static ZorgSession of(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<ZorgScope>()!.notifier!;
+
+  static ZorgSession read(BuildContext context) =>
+      context.getInheritedWidgetOfExactType<ZorgScope>()!.notifier!;
+}
+
+class FileFetchError implements Exception {
+  const FileFetchError(this.message);
+
+  final String message;
+
+  @override
+  String toString() => message;
+}
+
+class _Download {
+  _Download(this.onData, this.onProgress) {
+    done.future.ignore();
+  }
+
+  final void Function(List<int> data) onData;
+  final void Function(int received, int size)? onProgress;
+  final done = Completer<void>();
+  int size = 0;
+  int received = 0;
 }

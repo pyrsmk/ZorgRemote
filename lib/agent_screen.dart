@@ -1,15 +1,12 @@
+import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'file_views.dart';
 import 'model.dart';
+import 'request_card.dart';
 import 'session.dart';
 import 'theme.dart';
 import 'widgets.dart';
-
-const _monospace = TextStyle(
-  fontFamily: 'monospace',
-  fontSize: 12,
-  height: 1.4,
-);
 
 class AgentScreen extends StatefulWidget {
   const AgentScreen({super.key, required this.agentId});
@@ -22,10 +19,17 @@ class AgentScreen extends StatefulWidget {
 
 class _AgentScreenState extends State<AgentScreen> {
   final _message = TextEditingController();
-  final _expanded = <ToolAction>{};
+  late final ZorgSession _session = ZorgScope.read(context);
+
+  @override
+  void initState() {
+    super.initState();
+    _session.watch(widget.agentId);
+  }
 
   @override
   void dispose() {
+    _session.unwatch(widget.agentId);
     _message.dispose();
     super.dispose();
   }
@@ -47,6 +51,9 @@ class _AgentScreenState extends State<AgentScreen> {
     }
     final colors = Catppuccin.of(context);
     final workspace = session.workspace(agent.workspaceId);
+    final thread = session.thread(agent.id);
+    final request = agent.request;
+    final entries = thread?.entries ?? const <ThreadEntry>[];
     return Scaffold(
       appBar: AppBar(
         titleSpacing: 0,
@@ -89,60 +96,51 @@ class _AgentScreenState extends State<AgentScreen> {
         children: [
           const UnreachableBanner(),
           Expanded(
-            child: ListView(
-              reverse: true,
-              padding: const EdgeInsets.all(16),
-              children: [
-                for (final entry in agent.thread.reversed)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 12),
-                    child: _entry(agent, entry),
+            child: thread == null || !thread.received
+                ? Center(
+                    child: Text(
+                      session.reachable ? 'Loading the conversation…' : '',
+                      style: TextStyle(color: colors.subtext0),
+                    ),
+                  )
+                : ListView(
+                    reverse: true,
+                    padding: const EdgeInsets.all(16),
+                    children: [
+                      if (request != null)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 12),
+                          child: RequestCard(
+                            key: ValueKey(request.key),
+                            agentId: agent.id,
+                            request: request,
+                          ),
+                        ),
+                      for (final entry in entries.reversed)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 12),
+                          child: EntryView(entry, key: ValueKey(entry.id)),
+                        ),
+                      if (thread.truncated)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 16),
+                          child: Center(
+                            child: Text(
+                              'Earlier messages are not shown',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: colors.subtext0,
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
                   ),
-              ],
-            ),
           ),
           _composer(agent),
         ],
       ),
     );
-  }
-
-  Widget _entry(Agent agent, ThreadEntry entry) {
-    return switch (entry) {
-      UserMessage(:final text) => _UserBubble(text),
-      AgentMessage(:final text) => SelectableText(text),
-      ToolAction() => _ToolActionView(
-        entry,
-        expanded: _expanded.contains(entry),
-        onToggle: () => setState(() {
-          if (!_expanded.remove(entry)) _expanded.add(entry);
-        }),
-      ),
-      PermissionRequest() => _ChoiceCard(
-        title: entry.prompt,
-        detail: entry.detail,
-        options: entry.options,
-        answer: entry.answer,
-        onChoose: (option) =>
-            ZorgScope.of(context).answerPermission(agent.id, entry, option),
-      ),
-      Question() => _ChoiceCard(
-        title: entry.question,
-        options: entry.options,
-        answer: entry.answer,
-        onChoose: (option) =>
-            ZorgScope.of(context).answerQuestion(agent.id, entry, option),
-      ),
-      Notice(:final text) => Center(
-        child: Text(
-          text,
-          style: TextStyle(
-            fontSize: 12,
-            color: Catppuccin.of(context).subtext0,
-          ),
-        ),
-      ),
-    };
   }
 
   Widget _composer(Agent agent) {
@@ -216,6 +214,45 @@ class _AgentScreenState extends State<AgentScreen> {
   }
 }
 
+class EntryView extends StatelessWidget {
+  const EntryView(this.entry, {super.key});
+
+  final ThreadEntry entry;
+
+  @override
+  Widget build(BuildContext context) {
+    final files = entry.files;
+    final body = switch (entry.role) {
+      EntryRole.user => _UserBubble(entry.text),
+      EntryRole.assistant => _AssistantText(entry),
+      EntryRole.tool => _ToolLine(entry),
+    };
+    if (files.isEmpty) return body;
+    return Column(
+      crossAxisAlignment: entry.role == EntryRole.user
+          ? CrossAxisAlignment.end
+          : CrossAxisAlignment.start,
+      children: [
+        body,
+        const SizedBox(height: 8),
+        for (final file in files.where((file) => file.isImage))
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: ImageThumbnail(file),
+          ),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final file in files.where((file) => !file.isImage))
+              FileChip(file),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
 class _UserBubble extends StatelessWidget {
   const _UserBubble(this.text);
 
@@ -242,162 +279,119 @@ class _UserBubble extends StatelessWidget {
   }
 }
 
-class _ToolActionView extends StatelessWidget {
-  const _ToolActionView(
-    this.action, {
-    required this.expanded,
-    required this.onToggle,
-  });
+class _AssistantText extends StatelessWidget {
+  const _AssistantText(this.entry);
 
-  final ToolAction action;
-  final bool expanded;
-  final VoidCallback onToggle;
+  final ThreadEntry entry;
 
   @override
   Widget build(BuildContext context) {
-    final colors = Catppuccin.of(context);
-    final detail = action.detail;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        InkWell(
-          onTap: detail == null ? null : onToggle,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 2),
-            child: Row(
-              children: [
-                Icon(
-                  detail == null
-                      ? Icons.circle
-                      : expanded
-                      ? Icons.expand_more
-                      : Icons.chevron_right,
-                  size: detail == null ? 6 : 18,
-                  color: colors.overlay0,
-                ),
-                SizedBox(width: detail == null ? 12 : 6),
-                Expanded(
-                  child: Text(
-                    action.title,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(color: colors.subtext0),
-                  ),
-                ),
-                if (detail is DiffDetail) ...[
-                  Text(
-                    '+${detail.added}',
-                    style: TextStyle(color: colors.green),
-                  ),
-                  const SizedBox(width: 6),
-                  Text(
-                    '−${detail.removed}',
-                    style: TextStyle(color: colors.red),
-                  ),
-                ],
-              ],
-            ),
-          ),
-        ),
-        if (expanded && detail != null)
-          Container(
-            width: double.infinity,
-            margin: const EdgeInsets.only(top: 6),
-            padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(
-              color: colors.mantle,
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: switch (detail) {
-                DiffDetail(:final lines) => Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    for (final line in lines)
-                      Text(
-                        line,
-                        style: _monospace.copyWith(
-                          color: _lineColor(colors, line),
-                        ),
-                      ),
-                  ],
-                ),
-                OutputDetail(:final text) => Text(text, style: _monospace),
-              },
-            ),
-          ),
-      ],
+    return MarkdownBody(
+      data: entry.text,
+      selectable: true,
+      styleSheet: markdownStyle(context),
+      onTapLink: (text, href, title) {
+        final target = href ?? text;
+        final file = entry.files
+            .where((file) => file.path == target || file.name == target)
+            .firstOrNull;
+        if (file != null) openRemoteFile(context, file);
+      },
     );
-  }
-
-  Color _lineColor(Catppuccin colors, String line) {
-    if (line.startsWith('@@')) return colors.mauve;
-    if (line.startsWith('+')) return colors.green;
-    if (line.startsWith('-')) return colors.red;
-    return colors.text;
   }
 }
 
-class _ChoiceCard extends StatelessWidget {
-  const _ChoiceCard({
-    required this.title,
-    this.detail,
-    required this.options,
-    required this.answer,
-    required this.onChoose,
-  });
+class _ToolLine extends StatelessWidget {
+  const _ToolLine(this.entry);
 
-  final String title;
-  final String? detail;
-  final List<String> options;
-  final String? answer;
-  final ValueChanged<String> onChoose;
+  final ThreadEntry entry;
 
   @override
   Widget build(BuildContext context) {
     final colors = Catppuccin.of(context);
-    final reachable = ZorgScope.of(context).reachable;
-    final pending = answer == null;
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: colors.mantle,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: pending ? colors.peach : colors.surface0),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
-          if (detail case final detail?) ...[
-            const SizedBox(height: 8),
-            Text(detail, style: _monospace),
-          ],
-          const SizedBox(height: 12),
-          if (pending)
-            for (final option in options)
-              Padding(
-                padding: const EdgeInsets.only(top: 6),
-                child: OutlinedButton(
-                  onPressed: reachable ? () => onChoose(option) : null,
-                  child: Text(option, textAlign: TextAlign.center),
-                ),
-              )
-          else
-            Row(
+    final color = entry.error ? colors.red : colors.subtext0;
+    final summary = entry.summary ?? entry.text;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(top: 1),
+          child: Icon(toolIcon(entry.tool), size: 16, color: color),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text.rich(
+            TextSpan(
               children: [
-                Icon(Icons.check, size: 16, color: colors.subtext0),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Text(
-                    answer!,
-                    style: TextStyle(color: colors.subtext0),
-                  ),
+                TextSpan(
+                  text: entry.tool ?? 'Tool',
+                  style: const TextStyle(fontWeight: FontWeight.w600),
                 ),
+                if (summary.isNotEmpty) TextSpan(text: '  $summary'),
               ],
             ),
-        ],
-      ),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(color: color, fontSize: 13),
+          ),
+        ),
+      ],
     );
   }
+}
+
+IconData toolIcon(String? tool) => switch (tool) {
+  'Bash' || 'BashOutput' || 'KillShell' => Icons.terminal,
+  'Read' => Icons.description_outlined,
+  'Edit' || 'MultiEdit' || 'Write' || 'NotebookEdit' => Icons.edit_outlined,
+  'Grep' || 'Glob' => Icons.search,
+  'WebFetch' || 'WebSearch' => Icons.public,
+  'Task' || 'Agent' => Icons.smart_toy_outlined,
+  'TodoWrite' => Icons.checklist,
+  'AskUserQuestion' => Icons.help_outline,
+  _ => Icons.build_outlined,
+};
+
+MarkdownStyleSheet markdownStyle(BuildContext context) {
+  final colors = Catppuccin.of(context);
+  final body = TextStyle(color: colors.text, fontSize: 15, height: 1.45);
+  TextStyle heading(double size) =>
+      body.copyWith(fontSize: size, fontWeight: FontWeight.w600, height: 1.3);
+  return MarkdownStyleSheet(
+    p: body,
+    a: body.copyWith(color: colors.blue),
+    em: const TextStyle(fontStyle: FontStyle.italic),
+    strong: const TextStyle(fontWeight: FontWeight.w600),
+    del: const TextStyle(decoration: TextDecoration.lineThrough),
+    h1: heading(20),
+    h2: heading(18),
+    h3: heading(16),
+    h4: heading(15),
+    h5: heading(15),
+    h6: heading(15),
+    blockquote: body.copyWith(color: colors.subtext0),
+    listBullet: body,
+    checkbox: body,
+    tableHead: body.copyWith(fontWeight: FontWeight.w600),
+    tableBody: body,
+    tableBorder: TableBorder.all(color: colors.surface1),
+    code: body.copyWith(
+      fontFamily: 'monospace',
+      fontSize: 13,
+      backgroundColor: colors.mantle,
+    ),
+    codeblockPadding: const EdgeInsets.all(10),
+    codeblockDecoration: BoxDecoration(
+      color: colors.mantle,
+      borderRadius: BorderRadius.circular(8),
+    ),
+    blockquotePadding: const EdgeInsets.only(left: 12),
+    blockquoteDecoration: BoxDecoration(
+      border: Border(left: BorderSide(color: colors.surface1, width: 3)),
+    ),
+    horizontalRuleDecoration: BoxDecoration(
+      border: Border(top: BorderSide(color: colors.surface1)),
+    ),
+    blockSpacing: 8,
+  );
 }

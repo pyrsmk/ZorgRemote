@@ -2,7 +2,7 @@ import 'dart:convert';
 
 import 'model.dart';
 
-const protocolVersion = 2;
+const protocolVersion = 3;
 
 class Pairing {
   const Pairing({required this.host, required this.port, required this.token});
@@ -111,18 +111,64 @@ class ZorgState {
     ],
   );
 
-  static Agent _agent(Map json, String workspaceId) => Agent(
-    id: json['id'] as String,
-    workspaceId: workspaceId,
-    name: json['name'] as String,
-    state: switch (json['state']) {
-      'asleep' => AgentState.asleep,
-      'working' => AgentState.working,
-      'waiting_for_permission' => AgentState.waitingForPermission,
-      _ => AgentState.idle,
-    },
-    unread: json['unread'] as bool,
-  );
+  static Agent _agent(Map json, String workspaceId) {
+    final request = _request(json['request']);
+    return Agent(
+      id: json['id'] as String,
+      workspaceId: workspaceId,
+      name: json['name'] as String,
+      state: switch (json['state']) {
+        'asleep' => AgentState.asleep,
+        'working' => AgentState.working,
+        'waiting_for_answer' => AgentState.waitingForAnswer,
+        'waiting_for_permission' when request is QuestionRequest =>
+          AgentState.waitingForAnswer,
+        'waiting_for_permission' => AgentState.waitingForPermission,
+        _ => AgentState.idle,
+      },
+      unread: json['unread'] as bool,
+      request: request,
+      last: switch (json['last']) {
+        final String line => plainText(line),
+        _ => null,
+      },
+    );
+  }
+
+  static AgentRequest? _request(Object? json) {
+    if (json is! Map) return null;
+    final key = jsonEncode(json);
+    final id = json['id'] as String?;
+    return switch (json['kind']) {
+      'permission' => PermissionRequest(
+        key,
+        id: id,
+        tool: json['tool'] as String? ?? '',
+        summary: json['summary'] as String? ?? '',
+        options: [for (final option in json['options'] as List) '$option'],
+      ),
+      'question' => QuestionRequest(
+        key,
+        id: id,
+        questions: [
+          for (final question in (json['questions'] as List).cast<Map>())
+            RequestQuestion(
+              question: question['question'] as String,
+              header: question['header'] as String?,
+              multi: question['multi'] as bool? ?? false,
+              options: [
+                for (final option in (question['options'] as List).cast<Map>())
+                  QuestionOption(
+                    label: option['label'] as String,
+                    description: option['description'] as String?,
+                  ),
+              ],
+            ),
+        ],
+      ),
+      _ => null,
+    };
+  }
 
   static TaskList _taskList(Map json, String workspaceId) => TaskList(
     id: json['id'] as int,
@@ -139,3 +185,33 @@ class ZorgState {
     ],
   );
 }
+
+ThreadEntry threadEntry(Map json) => ThreadEntry(
+  id: json['id'] as String,
+  role: switch (json['role']) {
+    'user' => EntryRole.user,
+    'tool' => EntryRole.tool,
+    _ => EntryRole.assistant,
+  },
+  text: json['text'] as String? ?? '',
+  time: DateTime.tryParse(json['time'] as String? ?? ''),
+  tool: json['tool'] as String?,
+  summary: json['summary'] as String?,
+  error: json['error'] as bool? ?? false,
+  files: [
+    for (final file in (json['files'] as List? ?? const []).cast<Map>())
+      RemoteFile(
+        path: file['path'] as String,
+        name: file['name'] as String,
+        size: file['size'] as int,
+        mime: file['mime'] as String? ?? 'application/octet-stream',
+      ),
+  ],
+);
+
+String plainText(String markdown) => markdown
+    .replaceAllMapped(RegExp(r'!?\[([^\]]*)\]\([^)]*\)'), (m) => m[1]!)
+    .replaceAll(RegExp(r'^\s*(#{1,6}\s+|>\s*|[-*+]\s+)'), '')
+    .replaceAll(RegExp(r'\*\*|~~|`'), '')
+    .replaceAll(RegExp(r'(?<!\w)__|__(?!\w)'), '')
+    .replaceAll(RegExp(r'(?<![\w*])\*(?=\S)|(?<=\S)\*(?![\w*])'), '');

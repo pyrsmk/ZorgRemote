@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:zorg_remote/connection.dart';
+import 'package:zorg_remote/files.dart';
 import 'package:zorg_remote/protocol.dart';
 
 const testPairing = Pairing(host: '100.64.0.1', port: 7676, token: 'secret');
@@ -207,3 +208,81 @@ class DemoState {
     ],
   };
 }
+
+class FakeFilePlatform implements FilePlatform {
+  final installed = <String>[];
+  final saved = <({String path, String name, String mime})>[];
+  final opened = <String>[];
+  bool installAllowed = true;
+  bool canOpen = true;
+
+  @override
+  Future<InstallResult> install(String path) async {
+    if (!installAllowed) return InstallResult.needsPermission;
+    installed.add(path);
+    return InstallResult.started;
+  }
+
+  @override
+  Future<String> saveToDownloads(
+    String path, {
+    required String name,
+    required String mime,
+  }) async {
+    saved.add((path: path, name: name, mime: mime));
+    return 'content://downloads/$name';
+  }
+
+  @override
+  Future<bool> open(String uri, {required String mime}) async {
+    if (canOpen) opened.add(uri);
+    return canOpen;
+  }
+}
+
+Frame threadFrame(
+  String agent,
+  List<Frame> entries, {
+  bool reset = true,
+  bool truncated = false,
+}) => {
+  'type': 'thread',
+  'agent': agent,
+  'entries': entries,
+  'reset': reset,
+  'truncated': truncated,
+};
+
+Frame userEntry(String id, String text) => {
+  'id': id,
+  'role': 'user',
+  'text': text,
+  'time': '2026-12-16T10:00:00Z',
+};
+
+Frame assistantEntry(String id, String text, {List<Frame> files = const []}) =>
+    {
+      'id': id,
+      'role': 'assistant',
+      'text': text,
+      'time': '2026-12-16T10:00:01Z',
+      'files': files,
+    };
+
+Frame toolEntry(String id, String tool, String summary, {bool error = false}) =>
+    {
+      'id': id,
+      'role': 'tool',
+      'text': '',
+      'time': '2026-12-16T10:00:02Z',
+      'tool': tool,
+      'summary': summary,
+      'error': error,
+    };
+
+Frame fileFrame(String path, int size, String mime) => {
+  'path': path,
+  'name': path.split('/').last,
+  'size': size,
+  'mime': mime,
+};
