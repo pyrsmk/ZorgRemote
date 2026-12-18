@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'agent_list.dart';
@@ -36,7 +37,7 @@ class WelcomeScreen extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(Icons.sync_disabled, size: 48, color: colors.overlay0),
+                Icon(LucideIcons.bot, size: 56, color: colors.mauve),
                 const SizedBox(height: 16),
                 Text(
                   'Zorg Remote',
@@ -62,7 +63,7 @@ class WelcomeScreen extends StatelessWidget {
                 if (paired) ...[
                   FilledButton.icon(
                     onPressed: session.startSync,
-                    icon: const Icon(Icons.sync),
+                    icon: const Icon(LucideIcons.refreshCw, size: 18),
                     label: const Text('Start syncing'),
                   ),
                   const SizedBox(height: 8),
@@ -73,7 +74,7 @@ class WelcomeScreen extends StatelessWidget {
                 ] else
                   FilledButton.icon(
                     onPressed: () => scanPairing(context),
-                    icon: const Icon(Icons.qr_code_scanner),
+                    icon: const Icon(LucideIcons.scanQrCode, size: 18),
                     label: const Text('Scan the QR code'),
                   ),
               ],
@@ -106,10 +107,13 @@ class _HomeScreenState extends State<HomeScreen> {
         selectedIndex: _tab,
         onDestinationSelected: (tab) => setState(() => _tab = tab),
         destinations: const [
-          NavigationDestination(icon: Icon(Icons.bolt), label: 'Agents'),
-          NavigationDestination(icon: Icon(Icons.checklist), label: 'Todos'),
+          NavigationDestination(icon: Icon(LucideIcons.bot), label: 'Agents'),
           NavigationDestination(
-            icon: Icon(Icons.settings_outlined),
+            icon: Icon(LucideIcons.listTodo),
+            label: 'Todos',
+          ),
+          NavigationDestination(
+            icon: Icon(LucideIcons.settings),
             label: 'Settings',
           ),
         ],
@@ -130,7 +134,7 @@ class AgentsScreen extends StatelessWidget {
         actions: [
           IconButton(
             tooltip: 'New agent',
-            icon: const Icon(Icons.add),
+            icon: const Icon(LucideIcons.plus),
             onPressed: session.reachable && session.catalog.isNotEmpty
                 ? () => startAgent(context)
                 : null,
@@ -171,7 +175,6 @@ class _WorkspacePicker extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final entries = ZorgScope.of(context).catalog;
-    final colors = Catppuccin.of(context);
     return ConstrainedBox(
       constraints: BoxConstraints(
         maxHeight: MediaQuery.sizeOf(context).height * 0.7,
@@ -194,17 +197,17 @@ class _WorkspacePicker extends StatelessWidget {
               children: [
                 for (final entry in entries)
                   ListTile(
-                    leading: Icon(
-                      Icons.folder_outlined,
-                      color: colors.overlay0,
-                    ),
+                    leading: const Icon(LucideIcons.folder),
                     title: Text(entry.name, overflow: TextOverflow.ellipsis),
                     subtitle: entry.folders.isEmpty
                         ? null
                         : Text(
                             entry.folders.join(' · '),
                             overflow: TextOverflow.ellipsis,
-                            style: TextStyle(color: colors.subtext0),
+                            style: const TextStyle(
+                              fontFamily: monospace,
+                              fontSize: 12,
+                            ),
                           ),
                     onTap: () => Navigator.of(context).pop(entry.id),
                   ),

@@ -1,14 +1,11 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'model.dart';
 import 'session.dart';
 import 'theme.dart';
 
-const _monospace = TextStyle(
-  fontFamily: 'monospace',
-  fontSize: 12,
-  height: 1.4,
-);
+const _monospace = TextStyle(fontFamily: monospace, fontSize: 12, height: 1.4);
 
 class RequestCard extends StatefulWidget {
   const RequestCard({super.key, required this.agentId, required this.request});
@@ -39,11 +36,13 @@ class _RequestCardState extends State<RequestCard> {
   Widget build(BuildContext context) {
     final colors = Catppuccin.of(context);
     return Container(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: colors.mantle,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: _sent ? colors.surface0 : colors.peach),
+        border: Border.all(
+          color: _sent ? colors.surface0 : colors.yellow.withValues(alpha: 0.6),
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -58,13 +57,32 @@ class _RequestCardState extends State<RequestCard> {
   bool get _enabled => !_sending && !_sent && ZorgScope.of(context).reachable;
 
   List<Widget> _permission(PermissionRequest request) => [
-    Text(
-      'Allow ${request.tool}?',
-      style: const TextStyle(fontWeight: FontWeight.w600),
+    Row(
+      children: [
+        Icon(
+          LucideIcons.circleHelp,
+          size: 18,
+          color: Catppuccin.of(context).yellow,
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            'Allow ${request.tool}?',
+            style: const TextStyle(fontWeight: FontWeight.w600),
+          ),
+        ),
+      ],
     ),
     if (request.summary.isNotEmpty) ...[
-      const SizedBox(height: 8),
-      Text(request.summary, style: _monospace),
+      const SizedBox(height: 10),
+      Container(
+        padding: const EdgeInsets.all(10),
+        decoration: BoxDecoration(
+          color: Catppuccin.of(context).base,
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Text(request.summary, style: _monospace),
+      ),
     ],
     const SizedBox(height: 6),
     if (request.options.isEmpty)
@@ -75,8 +93,8 @@ class _RequestCardState extends State<RequestCard> {
       ),
     for (final (index, option) in request.options.indexed)
       Padding(
-        padding: const EdgeInsets.only(top: 6),
-        child: OutlinedButton(
+        padding: const EdgeInsets.only(top: 8),
+        child: (index == 0 ? FilledButton.new : OutlinedButton.new)(
           onPressed: _enabled
               ? () => _answer(
                   (session) =>
@@ -176,7 +194,7 @@ class _RequestCardState extends State<RequestCard> {
       padding: const EdgeInsets.only(top: 10),
       child: Row(
         children: [
-          Icon(Icons.check, size: 16, color: colors.subtext0),
+          Icon(LucideIcons.check, size: 16, color: colors.subtext0),
           const SizedBox(width: 6),
           Text('Answer sent', style: TextStyle(color: colors.subtext0)),
         ],
@@ -222,12 +240,10 @@ class _OptionTile extends StatelessWidget {
           children: [
             Icon(
               multi
-                  ? (selected ? Icons.check_box : Icons.check_box_outline_blank)
-                  : (selected
-                        ? Icons.radio_button_checked
-                        : Icons.radio_button_unchecked),
+                  ? (selected ? LucideIcons.squareCheck : LucideIcons.square)
+                  : (selected ? LucideIcons.circleDot : LucideIcons.circle),
               size: 20,
-              color: selected ? colors.blue : colors.overlay0,
+              color: selected ? colors.mauve : colors.overlay0,
             ),
             const SizedBox(width: 10),
             Expanded(

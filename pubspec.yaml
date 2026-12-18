@@ -13,6 +13,7 @@ dependencies:
     sdk: flutter
   flutter_local_notifications: ^23.2.0
   flutter_markdown_plus: ^1.1.0
+  lucide_icons_flutter: ^4.0.5
   material_ui: ^1.1.0
   mobile_scanner: ^7.5.1
   path_provider: ^2.1.6
@@ -25,3 +26,9 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  fonts:
+    - family: JetBrains Mono
+      fonts:
+        - asset: fonts/JetBrainsMono-Regular.ttf
+        - asset: fonts/JetBrainsMono-Bold.ttf
+          weight: 700

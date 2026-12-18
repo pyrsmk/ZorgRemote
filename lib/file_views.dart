@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'files.dart';
@@ -61,10 +62,10 @@ String fileSize(int bytes) {
 }
 
 IconData fileIcon(RemoteFile file) {
-  if (file.isApk) return Icons.android;
-  if (file.isImage) return Icons.image_outlined;
-  if (file.mime.startsWith('text/')) return Icons.description_outlined;
-  return Icons.insert_drive_file_outlined;
+  if (file.isApk) return LucideIcons.package;
+  if (file.isImage) return LucideIcons.image;
+  if (file.mime.startsWith('text/')) return LucideIcons.fileText;
+  return LucideIcons.file;
 }
 
 class FileChip extends StatefulWidget {
@@ -159,8 +160,8 @@ class _ImageThumbnailState extends State<ImageThumbnail> {
                   children: [
                     Icon(
                       snapshot.hasError
-                          ? Icons.broken_image_outlined
-                          : Icons.image_outlined,
+                          ? LucideIcons.imageOff
+                          : LucideIcons.image,
                       color: colors.overlay0,
                     ),
                     const SizedBox(height: 4),

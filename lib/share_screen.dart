@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'agent_list.dart';
@@ -30,10 +31,8 @@ class ShareScreen extends StatelessWidget {
                   for (final file in files)
                     Chip(
                       avatar: Icon(
-                        file.isImage
-                            ? Icons.image_outlined
-                            : Icons.insert_drive_file_outlined,
-                        size: 18,
+                        file.isImage ? LucideIcons.image : LucideIcons.file,
+                        size: 16,
                       ),
                       label: Text(file.name),
                     ),

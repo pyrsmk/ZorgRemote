@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'model.dart';
@@ -72,7 +73,7 @@ class TodosScreen extends StatelessWidget {
                             padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
                             child: Text(
                               'No task list',
-                              style: TextStyle(color: colors.subtext0),
+                              style: TextStyle(color: colors.overlay1),
                             ),
                           ),
                       ],
@@ -93,29 +94,45 @@ class _WorkspaceHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final session = ZorgScope.of(context);
-    return Padding(
-      padding: const EdgeInsets.only(left: 16, top: 16),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(
-              workspace.name,
-              overflow: TextOverflow.ellipsis,
-              style: Theme.of(context).textTheme.titleSmall
-                  ?.copyWith(color: Catppuccin.of(context).blue),
+    final colors = Catppuccin.of(context);
+    return InkWell(
+      onLongPress: () => showActions(
+        context,
+        title: workspace.name,
+        actions: {
+          'New task list': (
+            icon: LucideIcons.listPlus,
+            run: () => createTaskList(context, workspace.id),
+          ),
+          'Close': (
+            icon: LucideIcons.x,
+            run: () => session.closeWorkspace(workspace.id),
+          ),
+        },
+      ),
+      child: Padding(
+        padding: const EdgeInsets.only(left: 16, right: 4, top: 12),
+        child: Row(
+          children: [
+            Icon(LucideIcons.folder, size: 16, color: colors.overlay1),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                workspace.name.toUpperCase(),
+                overflow: TextOverflow.ellipsis,
+                style: colors.sectionStyle,
+              ),
             ),
-          ),
-          IconButton(
-            tooltip: 'New task list',
-            icon: const Icon(Icons.add),
-            onPressed: session.reachable
-                ? () => createTaskList(context, workspace.id)
-                : null,
-          ),
-          MoreMenu(
-            actions: {'Close': () => session.closeWorkspace(workspace.id)},
-          ),
-        ],
+            IconButton(
+              tooltip: 'New task list',
+              icon: const Icon(LucideIcons.plus, size: 20),
+              color: colors.overlay1,
+              onPressed: session.reachable
+                  ? () => createTaskList(context, workspace.id)
+                  : null,
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -129,23 +146,48 @@ class _TaskListTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Catppuccin.of(context);
+    final open = list.open.length;
     return ListTile(
-      contentPadding: const EdgeInsets.only(left: 16, right: 4),
+      leading: const Icon(LucideIcons.listTodo, size: 20),
+      minLeadingWidth: 20,
+      horizontalTitleGap: 14,
       title: Text(list.name, overflow: TextOverflow.ellipsis),
-      subtitle: Text(
-        '${list.open.length} open · ${list.done.length} done',
-        style: TextStyle(color: colors.subtext0),
-      ),
-      trailing: MoreMenu(
-        actions: {
-          'Rename': () => renameTaskList(context, list),
-          'Delete': () => deleteTaskList(context, list),
-        },
-      ),
+      subtitle: Text('$open open · ${list.done.length} done'),
+      trailing: open == 0
+          ? null
+          : Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+              decoration: BoxDecoration(
+                color: colors.surface0,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Text(
+                '$open',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: colors.text,
+                ),
+              ),
+            ),
       onTap: () => Navigator.of(
         context,
         rootNavigator: true,
       ).push(MaterialPageRoute<void>(builder: (_) => TaskListScreen.of(list))),
+      onLongPress: () => showActions(
+        context,
+        title: list.name,
+        actions: {
+          'Rename': (
+            icon: LucideIcons.pencil,
+            run: () => renameTaskList(context, list),
+          ),
+          'Delete': (
+            icon: LucideIcons.trash2,
+            run: () => deleteTaskList(context, list),
+          ),
+        },
+      ),
     );
   }
 }
@@ -202,7 +244,11 @@ class _TaskListScreenState extends State<TaskListScreen> {
                 Text(
                   workspace.name,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 12, color: colors.subtext0),
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w400,
+                    color: colors.subtext0,
+                  ),
                 ),
             ],
           ),
@@ -231,18 +277,13 @@ class _TaskListScreenState extends State<TaskListScreen> {
                     ),
                   )
                 : ListView(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
                     children: [
                       for (final task in list.open) _TaskTile(list, task),
                       if (list.done.isNotEmpty)
                         Padding(
                           padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-                          child: Text(
-                            'Done',
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: colors.subtext0,
-                            ),
-                          ),
+                          child: Text('DONE', style: colors.sectionStyle),
                         ),
                       for (final task in list.done) _TaskTile(list, task),
                     ],
@@ -256,13 +297,18 @@ class _TaskListScreenState extends State<TaskListScreen> {
 
   Widget _composer(TaskList list) {
     final session = ZorgScope.of(context);
-    return Material(
-      color: Catppuccin.of(context).mantle,
+    final colors = Catppuccin.of(context);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: colors.mantle,
+        border: Border(top: BorderSide(color: colors.surface0)),
+      ),
       child: SafeArea(
         top: false,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
+          padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
           child: Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               Expanded(
                 child: TextField(
@@ -272,18 +318,16 @@ class _TaskListScreenState extends State<TaskListScreen> {
                   maxLines: 5,
                   keyboardType: TextInputType.text,
                   textCapitalization: TextCapitalization.sentences,
-                  decoration: const InputDecoration(
-                    hintText: 'New task',
-                    border: InputBorder.none,
-                  ),
+                  decoration: composerDecoration(context, hint: 'New task'),
                   onSubmitted: (_) => _add(list),
                 ),
               ),
+              const SizedBox(width: 8),
               ListenableBuilder(
                 listenable: _newTask,
                 builder: (context, _) => IconButton.filled(
                   tooltip: 'Add',
-                  icon: const Icon(Icons.add),
+                  icon: const Icon(LucideIcons.plus),
                   onPressed:
                       session.reachable && _newTask.text.trim().isNotEmpty
                       ? () => _add(list)
@@ -316,7 +360,7 @@ class _TaskTile extends StatelessWidget {
     final session = ZorgScope.of(context);
     final colors = Catppuccin.of(context);
     return ListTile(
-      contentPadding: const EdgeInsets.only(left: 4, right: 4),
+      contentPadding: const EdgeInsets.only(left: 4, right: 16),
       leading: Checkbox(
         value: task.done,
         onChanged: session.reachable
@@ -327,10 +371,12 @@ class _TaskTile extends StatelessWidget {
         task.text,
         style: task.done
             ? TextStyle(
-                color: colors.subtext0,
+                fontWeight: FontWeight.w400,
+                color: colors.overlay1,
                 decoration: TextDecoration.lineThrough,
+                decorationColor: colors.overlay1,
               )
-            : null,
+            : const TextStyle(fontWeight: FontWeight.w400),
       ),
       subtitle: task.reference == null
           ? null
@@ -338,18 +384,23 @@ class _TaskTile extends StatelessWidget {
               task.reference!,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                fontFamily: 'monospace',
+                fontFamily: monospace,
                 fontSize: 12,
                 color: colors.subtext0,
               ),
             ),
-      trailing: MoreMenu(
+      onTap: session.reachable ? () => _edit(context) : null,
+      onLongPress: () => showActions(
+        context,
+        title: task.text,
         actions: {
-          'Edit': () => _edit(context),
-          'Delete': () => session.deleteTask(list, task),
+          'Edit': (icon: LucideIcons.pencil, run: () => _edit(context)),
+          'Delete': (
+            icon: LucideIcons.trash2,
+            run: () => session.deleteTask(list, task),
+          ),
         },
       ),
-      onTap: session.reachable ? () => _edit(context) : null,
     );
   }
 

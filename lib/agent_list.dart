@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'agent_order.dart';
@@ -23,11 +24,11 @@ class AgentList extends StatelessWidget {
         ),
       );
     }
-    return ListView.separated(
-      itemCount: sorted.length,
-      separatorBuilder: (_, _) => const Divider(indent: 16, endIndent: 16),
-      itemBuilder: (context, index) =>
-          AgentTile(agent: sorted[index], onOpen: onOpen),
+    return ListView(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      children: [
+        for (final agent in sorted) AgentTile(agent: agent, onOpen: onOpen),
+      ],
     );
   }
 }
@@ -43,16 +44,33 @@ class AgentTile extends StatelessWidget {
     final colors = Catppuccin.of(context);
     final emphasized = agent.isWaiting || agent.isFinishedUnread;
     return ListTile(
-      contentPadding: const EdgeInsets.only(left: 16, right: 4),
-      leading: StateDot(agent),
-      minLeadingWidth: 10,
-      title: Text(
-        agent.label,
-        overflow: TextOverflow.ellipsis,
-        style: TextStyle(
-          fontWeight: emphasized ? FontWeight.w600 : FontWeight.normal,
-          color: agent.isAsleep ? colors.overlay0 : null,
-        ),
+      leading: StateIcon(agent),
+      minLeadingWidth: 20,
+      horizontalTitleGap: 14,
+      title: Row(
+        children: [
+          Expanded(
+            child: Text(
+              agent.label,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontWeight: emphasized ? FontWeight.w700 : FontWeight.w500,
+                color: agent.isAsleep ? colors.overlay1 : null,
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Text(
+            stateLabel(agent),
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w500,
+              color: agent.isAsleep
+                  ? colors.overlay0
+                  : colors.stateColor(agent),
+            ),
+          ),
+        ],
       ),
       subtitle: agent.summary.isEmpty
           ? null
@@ -61,26 +79,11 @@ class AgentTile extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: switch (agent) {
-                Agent(isWaiting: true) => TextStyle(color: colors.peach),
+                Agent(isWaiting: true) => TextStyle(color: colors.yellow),
                 Agent(isFailed: true) => TextStyle(color: colors.red),
                 _ => null,
               },
             ),
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            stateLabel(agent),
-            style: TextStyle(
-              color: agent.isAsleep
-                  ? colors.overlay0
-                  : colors.stateColor(agent),
-              fontSize: 12,
-            ),
-          ),
-          MoreMenu(actions: {'Close': () => closeAgent(context, agent)}),
-        ],
-      ),
       onTap: () => onOpen != null
           ? onOpen!(agent)
           : Navigator.of(context, rootNavigator: true).push(
@@ -88,6 +91,13 @@ class AgentTile extends StatelessWidget {
                 builder: (_) => AgentScreen(agentId: agent.id),
               ),
             ),
+      onLongPress: () => showActions(
+        context,
+        title: agent.label,
+        actions: {
+          'Close': (icon: LucideIcons.x, run: () => closeAgent(context, agent)),
+        },
+      ),
     );
   }
 }

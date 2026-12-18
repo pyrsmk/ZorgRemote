@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:zorg_remote/files.dart';
@@ -83,6 +84,9 @@ Future<Remote> launch(
     ..physicalSize = const Size(1080, 2400)
     ..devicePixelRatio = 2.625;
   addTearDown(tester.view.reset);
+  tester.platformDispatcher.accessibilityFeaturesTestValue =
+      const FakeAccessibilityFeatures(disableAnimations: true);
+  addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
   tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
   final demo = DemoState();
   final remote = Remote(demo, FakeZorg(), FakeNotifier());
@@ -150,8 +154,10 @@ Future<void> openTodos(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
-Finder headerOf(String workspace) =>
-    find.ancestor(of: find.text(workspace), matching: find.byType(Row));
+Finder headerOf(String workspace) => find.ancestor(
+  of: find.text(workspace.toUpperCase()),
+  matching: find.byType(Row),
+);
 
 Future<void> startAgentIn(WidgetTester tester, String workspace) async {
   await tester.tap(find.byTooltip('New agent'));
@@ -227,7 +233,12 @@ void main() {
       await launch(tester);
       final names = tester
           .widgetList<ListTile>(find.byType(ListTile))
-          .map((tile) => (tile.title! as Text).data)
+          .map(
+            (tile) =>
+                ((((tile.title! as Row).children.first as Expanded).child)
+                        as Text)
+                    .data,
+          )
           .toList();
 
       expect(names, [
@@ -565,7 +576,7 @@ void main() {
       find.textContaining('ZorgRemote-0.3.0.apk', findRichText: true),
       findsOneWidget,
     );
-    expect(find.byIcon(Icons.android), findsOneWidget);
+    expect(find.byIcon(LucideIcons.package), findsOneWidget);
 
     await tester.tap(find.text('shot.png'));
     await tester.pump();
@@ -578,9 +589,7 @@ void main() {
     tester,
   ) async {
     final remote = await launch(tester);
-    await tester.tap(
-      find.descendant(of: tileOf('Zorg 3'), matching: find.byTooltip('More')),
-    );
+    await tester.longPress(tileOf('Zorg 3'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Close').last);
     await tester.pumpAndSettle();
@@ -589,9 +598,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(remote.zorgSide.commands, isEmpty);
 
-    await tester.tap(
-      find.descendant(of: tileOf('Zorg 4'), matching: find.byTooltip('More')),
-    );
+    await tester.longPress(tileOf('Zorg 4'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Close').last);
     await tester.pumpAndSettle();
@@ -664,9 +671,7 @@ void main() {
     final remote = await launch(tester);
     await openTodos(tester);
 
-    await tester.tap(
-      find.descendant(of: headerOf('Blog'), matching: find.byTooltip('More')),
-    );
+    await tester.longPress(headerOf('Blog'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Close'));
     await tester.pumpAndSettle();
@@ -751,9 +756,7 @@ void main() {
 
   testWidgets('an error of Zorg shows to the user', (tester) async {
     final remote = await launch(tester);
-    await tester.tap(
-      find.descendant(of: tileOf('Zorg 4'), matching: find.byTooltip('More')),
-    );
+    await tester.longPress(tileOf('Zorg 4'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Close').last);
     await tester.pumpAndSettle();
@@ -852,11 +855,8 @@ void main() {
       'text': 'Pair by a QR code',
     });
 
-    await tester.tap(
-      find.descendant(
-        of: find.widgetWithText(ListTile, 'Adapt the Catppuccin themes.'),
-        matching: find.byTooltip('More'),
-      ),
+    await tester.longPress(
+      find.widgetWithText(ListTile, 'Adapt the Catppuccin themes.'),
     );
     await tester.pumpAndSettle();
     await tester.tap(find.text('Delete'));

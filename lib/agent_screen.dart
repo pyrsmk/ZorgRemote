@@ -1,4 +1,5 @@
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'file_views.dart';
@@ -75,13 +76,17 @@ class _AgentScreenState extends State<AgentScreen> {
             Text(agent.label, overflow: TextOverflow.ellipsis),
             Row(
               children: [
-                StateDot(agent, size: 8),
+                StateIcon(agent, size: 12),
                 const SizedBox(width: 6),
                 Flexible(
                   child: Text(
                     stateLabel(agent),
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 12, color: colors.subtext0),
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w400,
+                      color: colors.subtext0,
+                    ),
                   ),
                 ),
               ],
@@ -157,8 +162,11 @@ class _AgentScreenState extends State<AgentScreen> {
     final colors = Catppuccin.of(context);
     final working = agent.state == AgentState.working;
     final sending = _sending;
-    return Material(
-      color: colors.mantle,
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: colors.mantle,
+        border: Border(top: BorderSide(color: colors.surface0)),
+      ),
       child: SafeArea(
         top: false,
         child: Column(
@@ -177,10 +185,8 @@ class _AgentScreenState extends State<AgentScreen> {
                       for (final file in _attachments)
                         InputChip(
                           avatar: Icon(
-                            file.isImage
-                                ? Icons.image_outlined
-                                : Icons.insert_drive_file_outlined,
-                            size: 18,
+                            file.isImage ? LucideIcons.image : LucideIcons.file,
+                            size: 16,
                           ),
                           label: Text(file.name),
                           onDeleted: sending == null
@@ -194,10 +200,11 @@ class _AgentScreenState extends State<AgentScreen> {
             Padding(
               padding: const EdgeInsets.fromLTRB(4, 8, 8, 8),
               child: Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   IconButton(
                     tooltip: 'Attach files',
-                    icon: const Icon(Icons.attach_file),
+                    icon: const Icon(LucideIcons.paperclip),
                     onPressed: session.reachable && sending == null
                         ? _attach
                         : null,
@@ -209,16 +216,17 @@ class _AgentScreenState extends State<AgentScreen> {
                       minLines: 1,
                       maxLines: 5,
                       textCapitalization: TextCapitalization.sentences,
-                      decoration: const InputDecoration(
-                        hintText: 'Write to the agent',
-                        border: InputBorder.none,
+                      decoration: composerDecoration(
+                        context,
+                        hint: 'Write to the agent',
                       ),
                     ),
                   ),
+                  const SizedBox(width: 8),
                   if (working)
                     IconButton.filled(
                       tooltip: 'Stop',
-                      icon: const Icon(Icons.stop),
+                      icon: const Icon(LucideIcons.square, size: 18),
                       onPressed: session.reachable
                           ? () => session.stop(agent.id)
                           : null,
@@ -228,7 +236,7 @@ class _AgentScreenState extends State<AgentScreen> {
                       listenable: _message,
                       builder: (context, _) => IconButton.filled(
                         tooltip: 'Send',
-                        icon: const Icon(Icons.send),
+                        icon: const Icon(LucideIcons.arrowUp),
                         onPressed:
                             session.reachable &&
                                 agent.acceptsMessages &&
@@ -251,17 +259,18 @@ class _AgentScreenState extends State<AgentScreen> {
   Future<void> _attach() async {
     final images = await showModalBottomSheet<bool>(
       context: context,
+      showDragHandle: false,
       builder: (context) => SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             ListTile(
-              leading: const Icon(Icons.photo_library_outlined),
+              leading: const Icon(LucideIcons.images),
               title: const Text('Photos'),
               onTap: () => Navigator.of(context).pop(true),
             ),
             ListTile(
-              leading: const Icon(Icons.folder_outlined),
+              leading: const Icon(LucideIcons.folder),
               title: const Text('Files'),
               onTap: () => Navigator.of(context).pop(false),
             ),
@@ -376,7 +385,12 @@ class _UserBubble extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
           decoration: BoxDecoration(
             color: Catppuccin.of(context).surface0,
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: const BorderRadius.only(
+              topLeft: Radius.circular(16),
+              topRight: Radius.circular(16),
+              bottomLeft: Radius.circular(16),
+              bottomRight: Radius.circular(4),
+            ),
           ),
           child: SelectableText(text),
         ),
@@ -415,14 +429,14 @@ class _ToolLine extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Catppuccin.of(context);
-    final color = entry.error ? colors.red : colors.subtext0;
+    final color = entry.error ? colors.red : colors.overlay1;
     final summary = entry.summary ?? entry.text;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
           padding: const EdgeInsets.only(top: 1),
-          child: Icon(toolIcon(entry.tool), size: 16, color: color),
+          child: Icon(toolIcon(entry.tool), size: 15, color: color),
         ),
         const SizedBox(width: 8),
         Expanded(
@@ -431,14 +445,21 @@ class _ToolLine extends StatelessWidget {
               children: [
                 TextSpan(
                   text: entry.tool ?? 'Tool',
-                  style: const TextStyle(fontWeight: FontWeight.w600),
+                  style: TextStyle(
+                    fontWeight: FontWeight.w600,
+                    color: entry.error ? colors.red : colors.subtext0,
+                  ),
                 ),
-                if (summary.isNotEmpty) TextSpan(text: '  $summary'),
+                if (summary.isNotEmpty)
+                  TextSpan(
+                    text: '  $summary',
+                    style: const TextStyle(fontFamily: monospace, fontSize: 12),
+                  ),
               ],
             ),
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(color: color, fontSize: 13),
+            style: TextStyle(color: color, fontSize: 13, height: 1.4),
           ),
         ),
       ],
@@ -447,15 +468,15 @@ class _ToolLine extends StatelessWidget {
 }
 
 IconData toolIcon(String? tool) => switch (tool) {
-  'Bash' || 'BashOutput' || 'KillShell' => Icons.terminal,
-  'Read' => Icons.description_outlined,
-  'Edit' || 'MultiEdit' || 'Write' || 'NotebookEdit' => Icons.edit_outlined,
-  'Grep' || 'Glob' => Icons.search,
-  'WebFetch' || 'WebSearch' => Icons.public,
-  'Task' || 'Agent' => Icons.smart_toy_outlined,
-  'TodoWrite' => Icons.checklist,
-  'AskUserQuestion' => Icons.help_outline,
-  _ => Icons.build_outlined,
+  'Bash' || 'BashOutput' || 'KillShell' => LucideIcons.squareTerminal,
+  'Read' => LucideIcons.fileText,
+  'Edit' || 'MultiEdit' || 'Write' || 'NotebookEdit' => LucideIcons.pencil,
+  'Grep' || 'Glob' => LucideIcons.search,
+  'WebFetch' || 'WebSearch' => LucideIcons.globe,
+  'Task' || 'Agent' => LucideIcons.bot,
+  'TodoWrite' => LucideIcons.listTodo,
+  'AskUserQuestion' => LucideIcons.circleHelp,
+  _ => LucideIcons.wrench,
 };
 
 MarkdownStyleSheet markdownStyle(BuildContext context) {
@@ -482,14 +503,15 @@ MarkdownStyleSheet markdownStyle(BuildContext context) {
     tableBody: body,
     tableBorder: TableBorder.all(color: colors.surface1),
     code: body.copyWith(
-      fontFamily: 'monospace',
+      fontFamily: monospace,
       fontSize: 13,
       backgroundColor: colors.mantle,
     ),
-    codeblockPadding: const EdgeInsets.all(10),
+    codeblockPadding: const EdgeInsets.all(12),
     codeblockDecoration: BoxDecoration(
       color: colors.mantle,
       borderRadius: BorderRadius.circular(8),
+      border: Border.all(color: colors.surface0),
     ),
     blockquotePadding: const EdgeInsets.only(left: 12),
     blockquoteDecoration: BoxDecoration(

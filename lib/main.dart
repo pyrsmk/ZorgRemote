@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'dart:async';
@@ -13,6 +14,7 @@ import 'share_screen.dart';
 import 'theme.dart';
 
 Future<void> main() async {
+  LucideIcons.forceCompileTimeTreeShaking();
   WidgetsFlutterBinding.ensureInitialized();
   final notifier = LocalNotifier();
   final session = ZorgSession(

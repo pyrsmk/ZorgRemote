@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'model.dart';
@@ -14,21 +15,41 @@ String stateLabel(Agent agent) {
   return 'Idle';
 }
 
-class StateDot extends StatelessWidget {
-  const StateDot(this.agent, {super.key, this.size = 10});
+class StateIcon extends StatelessWidget {
+  const StateIcon(this.agent, {super.key, this.size = 20});
 
   final Agent agent;
   final double size;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        color: Catppuccin.of(context).stateColor(agent),
-        shape: BoxShape.circle,
-      ),
+    final colors = Catppuccin.of(context);
+    final color = colors.stateColor(agent);
+    if (agent.state == AgentState.working &&
+        !MediaQuery.disableAnimationsOf(context)) {
+      return SizedBox.square(
+        dimension: size,
+        child: Padding(
+          padding: EdgeInsets.all(size / 10),
+          child: CircularProgressIndicator(
+            strokeWidth: size / 10,
+            color: color,
+            backgroundColor: color.withValues(alpha: 0.2),
+          ),
+        ),
+      );
+    }
+    return Icon(
+      switch (agent) {
+        Agent(isWaiting: true) => LucideIcons.circleHelp,
+        Agent(isFailed: true) => LucideIcons.circleAlert,
+        Agent(isFinishedUnread: true) => LucideIcons.circleCheck,
+        Agent(state: AgentState.working) => LucideIcons.loaderCircle,
+        Agent(isAsleep: true) => LucideIcons.moon,
+        _ => LucideIcons.circle,
+      },
+      size: size,
+      color: color,
     );
   }
 }
@@ -51,7 +72,7 @@ class UnreachableBanner extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
       child: Row(
         children: [
-          Icon(Icons.cloud_off, size: 18, color: colors.peach),
+          Icon(LucideIcons.cloudOff, size: 18, color: colors.yellow),
           const SizedBox(width: 12),
           Expanded(child: Text(message)),
         ],
@@ -198,7 +219,7 @@ class MoreMenu extends StatelessWidget {
     return PopupMenuButton<String>(
       enabled: ZorgScope.of(context).reachable,
       tooltip: 'More',
-      icon: const Icon(Icons.more_vert),
+      icon: const Icon(LucideIcons.ellipsisVertical),
       onSelected: (label) => actions[label]!(),
       itemBuilder: (context) => [
         for (final label in actions.keys)
@@ -206,4 +227,68 @@ class MoreMenu extends StatelessWidget {
       ],
     );
   }
+}
+
+typedef SheetAction = ({IconData icon, VoidCallback run});
+
+void showActions(
+  BuildContext context, {
+  required String title,
+  required Map<String, SheetAction> actions,
+}) {
+  if (!ZorgScope.read(context).reachable) return;
+  final colors = Catppuccin.of(context);
+  showModalBottomSheet<void>(
+    context: context,
+    useRootNavigator: true,
+    builder: (sheet) => SafeArea(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+            child: Text(
+              title,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(sheet).textTheme.titleMedium,
+            ),
+          ),
+          for (final MapEntry(key: label, value: action) in actions.entries)
+            ListTile(
+              contentPadding: const EdgeInsets.symmetric(horizontal: 24),
+              leading: Icon(action.icon, color: colors.overlay1),
+              title: Text(label),
+              onTap: () {
+                Navigator.of(sheet).pop();
+                action.run();
+              },
+            ),
+          const SizedBox(height: 8),
+        ],
+      ),
+    ),
+  );
+}
+
+InputDecoration composerDecoration(
+  BuildContext context, {
+  required String hint,
+}) {
+  final colors = Catppuccin.of(context);
+  final border = OutlineInputBorder(
+    borderRadius: BorderRadius.circular(22),
+    borderSide: BorderSide.none,
+  );
+  return InputDecoration(
+    hintText: hint,
+    filled: true,
+    fillColor: colors.base,
+    isDense: true,
+    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+    border: border,
+    enabledBorder: border,
+    disabledBorder: border,
+    focusedBorder: border,
+  );
 }
