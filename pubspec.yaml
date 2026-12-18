@@ -1,7 +1,7 @@
 name: zorg_remote
 description: "Remote control of Zorg agents from Android."
 publish_to: 'none'
-version: 0.3.0+3
+version: 0.5.0+5
 
 environment:
   sdk: ^3.14.0
