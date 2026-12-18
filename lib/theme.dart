@@ -111,6 +111,7 @@ class Catppuccin extends ThemeExtension<Catppuccin> {
         scrolledUnderElevation: 0,
       ),
       navigationBarTheme: NavigationBarThemeData(
+        height: 60,
         backgroundColor: mantle,
         indicatorColor: surface0,
       ),
