@@ -12,10 +12,12 @@ class AgentList extends StatelessWidget {
     super.key,
     required this.agents,
     this.showWorkspace = false,
+    this.onOpen,
   });
 
   final Iterable<Agent> agents;
   final bool showWorkspace;
+  final ValueChanged<Agent>? onOpen;
 
   @override
   Widget build(BuildContext context) {
@@ -31,8 +33,11 @@ class AgentList extends StatelessWidget {
     return ListView.separated(
       itemCount: sorted.length,
       separatorBuilder: (_, _) => const Divider(indent: 16, endIndent: 16),
-      itemBuilder: (context, index) =>
-          AgentTile(agent: sorted[index], showWorkspace: showWorkspace),
+      itemBuilder: (context, index) => AgentTile(
+        agent: sorted[index],
+        showWorkspace: showWorkspace,
+        onOpen: onOpen,
+      ),
     );
   }
 }
@@ -42,10 +47,12 @@ class AgentTile extends StatelessWidget {
     super.key,
     required this.agent,
     required this.showWorkspace,
+    this.onOpen,
   });
 
   final Agent agent;
   final bool showWorkspace;
+  final ValueChanged<Agent>? onOpen;
 
   @override
   Widget build(BuildContext context) {
@@ -99,9 +106,13 @@ class AgentTile extends StatelessWidget {
           MoreMenu(actions: {'Close': () => closeAgent(context, agent)}),
         ],
       ),
-      onTap: () => Navigator.of(context, rootNavigator: true).push(
-        MaterialPageRoute<void>(builder: (_) => AgentScreen(agentId: agent.id)),
-      ),
+      onTap: () => onOpen != null
+          ? onOpen!(agent)
+          : Navigator.of(context, rootNavigator: true).push(
+              MaterialPageRoute<void>(
+                builder: (_) => AgentScreen(agentId: agent.id),
+              ),
+            ),
     );
   }
 }

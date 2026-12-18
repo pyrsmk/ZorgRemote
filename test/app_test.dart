@@ -174,7 +174,7 @@ void main() {
         remote.zorgSide.sent.first,
         helloFrame('secret', ['zorg', 'remote', 'blog', 'notes']),
       );
-      expect(remote.zorgSide.sent.first['version'], 4);
+      expect(remote.zorgSide.sent.first['version'], 5);
       expect(find.text('Connecting to Zorg…'), findsWidgets);
 
       await remote.sendState(tester);
@@ -1098,4 +1098,108 @@ void main() {
       expect(find.widgetWithText(AppBar, 'Claude 1'), findsOneWidget);
     },
   );
+
+  testWidgets(
+    'files attached to a message are sent to Zorg, then named in the message',
+    (tester) async {
+      final remote = await launch(tester);
+      final directory = Directory.systemTemp.createTempSync('zorg_outgoing');
+      addTearDown(() => directory.deleteSync(recursive: true));
+      LocalFile local(String name, String mime) {
+        final file = File('${directory.path}/$name/$name')
+          ..createSync(recursive: true)
+          ..writeAsStringSync(name);
+        return LocalFile(path: file.path, name: name, mime: mime);
+      }
+
+      remote.platform
+        ..images = [local('shot.png', 'image/png')]
+        ..files = [local('notes.txt', 'text/plain')];
+      await tester.tap(tileOf('Review'));
+      await tester.pumpAndSettle();
+      for (final source in ['Photos', 'Files']) {
+        await tester.tap(find.byTooltip('Attach files'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(source));
+        await tester.pumpAndSettle();
+      }
+      expect(find.widgetWithText(InputChip, 'shot.png'), findsOneWidget);
+      expect(find.widgetWithText(InputChip, 'notes.txt'), findsOneWidget);
+
+      await tester.enterText(find.byType(TextField), 'Look at these');
+      await tester.tap(find.byTooltip('Send'));
+      for (final (index, name) in ['shot.png', 'notes.txt'].indexed) {
+        final upload = await nextCommand(
+          tester,
+          remote,
+          'upload_file',
+          index: index,
+        );
+        expect(upload['name'], name);
+        remote.zorgSide.answer(
+          upload,
+          extra: {'upload': name, 'path': '/zorg/tmp/$name'},
+        );
+      }
+      final send = await nextCommand(tester, remote, 'send');
+      expect(
+        send['text'],
+        'Look at these\n\n/zorg/tmp/shot.png\n/zorg/tmp/notes.txt',
+      );
+      expect(find.byType(InputChip), findsNothing);
+      for (
+        var tries = 0;
+        tries < 100 && directory.listSync().isNotEmpty;
+        tries++
+      ) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 5)),
+        );
+        await tester.pump();
+      }
+      expect(directory.listSync(), isEmpty);
+    },
+  );
+
+  testWidgets('files shared to the app go to the agent chosen for them', (
+    tester,
+  ) async {
+    final remote = await launch(tester);
+    remote.platform.share([
+      const LocalFile(
+        path: '/cache/outgoing/1/shot.png',
+        name: 'shot.png',
+        mime: 'image/png',
+      ),
+    ]);
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(AppBar, 'Send to an agent'), findsOneWidget);
+    expect(find.text('shot.png'), findsOneWidget);
+
+    await tester.tap(tileOf('Review'));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(AppBar, 'Review'), findsOneWidget);
+    expect(find.widgetWithText(InputChip, 'shot.png'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('Send to an agent'), findsNothing);
+  });
+}
+
+Future<Frame> nextCommand(
+  WidgetTester tester,
+  Remote remote,
+  String name, {
+  int index = 0,
+}) async {
+  List<Frame> named() => remote.zorgSide.commands
+      .where((command) => command['command'] == name)
+      .toList();
+  while (named().length <= index) {
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 5)),
+    );
+    await tester.pump();
+  }
+  return named()[index];
 }

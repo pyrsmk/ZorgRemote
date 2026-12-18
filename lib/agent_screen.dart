@@ -2,6 +2,7 @@ import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'file_views.dart';
+import 'files.dart';
 import 'model.dart';
 import 'request_card.dart';
 import 'session.dart';
@@ -9,9 +10,14 @@ import 'theme.dart';
 import 'widgets.dart';
 
 class AgentScreen extends StatefulWidget {
-  const AgentScreen({super.key, required this.agentId});
+  const AgentScreen({
+    super.key,
+    required this.agentId,
+    this.attachments = const [],
+  });
 
   final String agentId;
+  final List<LocalFile> attachments;
 
   @override
   State<AgentScreen> createState() => _AgentScreenState();
@@ -20,10 +26,14 @@ class AgentScreen extends StatefulWidget {
 class _AgentScreenState extends State<AgentScreen> {
   final _message = TextEditingController();
   late final ZorgSession _session = ZorgScope.read(context);
+  late final RemoteFiles _files;
+  late final List<LocalFile> _attachments = [...widget.attachments];
+  double? _sending;
 
   @override
   void initState() {
     super.initState();
+    _files = FilesScope.of(context);
     _session.watch(widget.agentId);
   }
 
@@ -31,6 +41,9 @@ class _AgentScreenState extends State<AgentScreen> {
   void dispose() {
     _session.unwatch(widget.agentId);
     _message.dispose();
+    for (final file in _attachments) {
+      _files.discard(file);
+    }
     super.dispose();
   }
 
@@ -147,59 +160,167 @@ class _AgentScreenState extends State<AgentScreen> {
     final session = ZorgScope.of(context);
     final colors = Catppuccin.of(context);
     final working = agent.state == AgentState.working;
+    final sending = _sending;
     return Material(
       color: colors.mantle,
       child: SafeArea(
         top: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
-          child: Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: _message,
-                  enabled: session.reachable,
-                  minLines: 1,
-                  maxLines: 5,
-                  textCapitalization: TextCapitalization.sentences,
-                  decoration: const InputDecoration(
-                    hintText: 'Write to the agent',
-                    border: InputBorder.none,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (sending != null) LinearProgressIndicator(value: sending),
+            if (_attachments.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final file in _attachments)
+                        InputChip(
+                          avatar: Icon(
+                            file.isImage
+                                ? Icons.image_outlined
+                                : Icons.insert_drive_file_outlined,
+                            size: 18,
+                          ),
+                          label: Text(file.name),
+                          onDeleted: sending == null
+                              ? () => _detach(file)
+                              : null,
+                        ),
+                    ],
                   ),
                 ),
               ),
-              if (working)
-                IconButton.filled(
-                  tooltip: 'Stop',
-                  icon: const Icon(Icons.stop),
-                  onPressed: session.reachable
-                      ? () => session.stop(agent.id)
-                      : null,
-                )
-              else
-                ListenableBuilder(
-                  listenable: _message,
-                  builder: (context, _) => IconButton.filled(
-                    tooltip: 'Send',
-                    icon: const Icon(Icons.send),
-                    onPressed:
-                        session.reachable &&
-                            agent.acceptsMessages &&
-                            _message.text.trim().isNotEmpty
-                        ? () => _send(agent)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(4, 8, 8, 8),
+              child: Row(
+                children: [
+                  IconButton(
+                    tooltip: 'Attach files',
+                    icon: const Icon(Icons.attach_file),
+                    onPressed: session.reachable && sending == null
+                        ? _attach
                         : null,
                   ),
-                ),
-            ],
-          ),
+                  Expanded(
+                    child: TextField(
+                      controller: _message,
+                      enabled: session.reachable,
+                      minLines: 1,
+                      maxLines: 5,
+                      textCapitalization: TextCapitalization.sentences,
+                      decoration: const InputDecoration(
+                        hintText: 'Write to the agent',
+                        border: InputBorder.none,
+                      ),
+                    ),
+                  ),
+                  if (working)
+                    IconButton.filled(
+                      tooltip: 'Stop',
+                      icon: const Icon(Icons.stop),
+                      onPressed: session.reachable
+                          ? () => session.stop(agent.id)
+                          : null,
+                    )
+                  else
+                    ListenableBuilder(
+                      listenable: _message,
+                      builder: (context, _) => IconButton.filled(
+                        tooltip: 'Send',
+                        icon: const Icon(Icons.send),
+                        onPressed:
+                            session.reachable &&
+                                agent.acceptsMessages &&
+                                sending == null &&
+                                (_message.text.trim().isNotEmpty ||
+                                    _attachments.isNotEmpty)
+                            ? () => _send(agent)
+                            : null,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ],
         ),
       ),
     );
   }
 
-  void _send(Agent agent) {
-    ZorgScope.of(context).send(agent.id, _message.text.trim());
+  Future<void> _attach() async {
+    final images = await showModalBottomSheet<bool>(
+      context: context,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.photo_library_outlined),
+              title: const Text('Photos'),
+              onTap: () => Navigator.of(context).pop(true),
+            ),
+            ListTile(
+              leading: const Icon(Icons.folder_outlined),
+              title: const Text('Files'),
+              onTap: () => Navigator.of(context).pop(false),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (images == null) return;
+    final picked = images
+        ? await _files.platform.pickImages()
+        : await _files.platform.pickFiles();
+    if (mounted) setState(() => _attachments.addAll(picked));
+  }
+
+  void _detach(LocalFile file) {
+    setState(() => _attachments.remove(file));
+    _files.discard(file);
+  }
+
+  Future<void> _send(Agent agent) async {
+    final attachments = [..._attachments];
+    final paths = <String>[];
+    if (attachments.isNotEmpty) setState(() => _sending = 0);
+    for (final (index, file) in attachments.indexed) {
+      final path = await _files.upload(
+        file,
+        onProgress: (progress) {
+          if (mounted) {
+            setState(() => _sending = (index + progress) / attachments.length);
+          }
+        },
+      );
+      if (path == null) {
+        if (mounted) setState(() => _sending = null);
+        return;
+      }
+      paths.add(path);
+    }
+    if (!mounted) return;
+    final message = _message.text.trim();
+    _session.send(
+      agent.id,
+      [
+        if (message.isNotEmpty) message,
+        if (paths.isNotEmpty) paths.join('\n'),
+      ].join('\n\n'),
+    );
     _message.clear();
+    setState(() {
+      _attachments.clear();
+      _sending = null;
+    });
+    for (final file in attachments) {
+      _files.discard(file);
+    }
   }
 
   Future<void> _rename(Agent agent) async {

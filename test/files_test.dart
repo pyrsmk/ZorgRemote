@@ -155,4 +155,65 @@ void main() {
     zorg.last.answer(await requested(), extra: {'size': 0});
     expect((await outcome).lengthSync(), 0);
   });
+
+  group('a local file sent to Zorg', () {
+    late File local;
+    late LocalFile shot;
+
+    setUp(() {
+      local = File('${directory.path}/outgoing/1/shot one.png')
+        ..createSync(recursive: true)
+        ..writeAsBytesSync(
+          List.generate(uploadChunkSize * 2 + 5, (index) => index % 251),
+        );
+      shot = LocalFile(
+        path: local.path,
+        name: 'shot one.png',
+        mime: 'image/png',
+      );
+    });
+
+    Future<Frame> nextUpload(int count) async {
+      while (zorg.last.commands.length < count) {
+        await Future<void>.delayed(const Duration(milliseconds: 1));
+      }
+      return zorg.last.commands[count - 1];
+    }
+
+    test('goes in chunks continuing one upload, then is discarded', () async {
+      final progress = <double>[];
+      final path = files.upload(shot, onProgress: progress.add);
+      final received = <int>[];
+      for (var index = 0; index < 3; index++) {
+        final command = await nextUpload(index + 1);
+        expect(
+          (command['command'], command['name'], command['upload']),
+          ('upload_file', 'shot one.png', index == 0 ? null : 'u1'),
+        );
+        received.addAll(base64Decode(command['data'] as String));
+        zorg.last.answer(
+          command,
+          extra: {'upload': 'u1', 'path': '/zorg/tmp/u1/shot_one.png'},
+        );
+      }
+
+      expect(await path, '/zorg/tmp/u1/shot_one.png');
+      expect(received, local.readAsBytesSync());
+      expect(progress.last, 1);
+
+      await files.discard(shot);
+      expect(local.parent.existsSync(), isFalse);
+    });
+
+    test('stops at the first chunk Zorg refuses', () async {
+      final path = files.upload(shot);
+      zorg.last.answer(
+        await nextUpload(1),
+        error: 'This file is too large to send to Zorg.',
+      );
+      expect(await path, isNull);
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+      expect(zorg.last.commands, hasLength(1));
+    });
+  });
 }

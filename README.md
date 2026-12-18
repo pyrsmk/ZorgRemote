@@ -18,6 +18,8 @@ your private [Tailscale](https://tailscale.com) network.
   words. Write to it, stop, compact or clear it.
 - Files the agent mentions open on the phone: images in a zoomable viewer, APKs straight into Android's installer
   (Android asks once to allow installs from Zorg Remote), other files saved to Downloads and opened in a matching app.
+- Send files to an agent: attach photos or any file to a message, or share them to Zorg Remote from another app and
+  pick the agent. They land on the Mac and the message gives the agent their paths.
 - The command that starts an agent is yours to set in the settings (`claude` by default), to use your own profile.
 - Notifications when an agent of your open workspaces needs you or finishes, cleared once you have seen it on the
   phone or on the Mac. They also come while the app is closed or the phone is away from the Mac's network, through

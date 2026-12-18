@@ -18,7 +18,12 @@ Everything in the repository (code, UI strings, README, docs, commit messages) i
   answered with `answer`.
 - Files come in `file_chunk` frames after the `fetch_file` result; `RemoteFiles` (`files.dart`) caches them in the
   app's cache folder and hands them to `FilePlatform`, whose Android side is the `app.zorg_remote/files` channel of
-  `MainActivity` (installer, Downloads, chooser) with its `FileProvider`. Keep platform code behind that interface.
+  `MainActivity` (installer, Downloads, chooser, pickers, files shared to the app) with its `FileProvider`. Keep
+  platform code behind that interface.
+- Files go to an agent the other way: `MainActivity` copies what is picked or shared into the cache's `outgoing`
+  folder, `RemoteFiles.upload` sends each in `upload_file` commands (the first starts an upload, the next ones name
+  it), and the message sent to the agent ends with the paths Zorg answers. The copies are deleted once sent or
+  dropped.
 - The phone keeps its own list of open workspaces (`connection.dart`, sent in `hello` and with `set_open`); Zorg serves
   its `catalog` of every workspace and the state of the open ones, whether loaded in its windows or not. Closing a
   workspace on the phone only removes it from that list. The agent command of the settings is also stored on the phone.

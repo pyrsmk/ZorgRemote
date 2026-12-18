@@ -9,6 +9,7 @@ import 'notifications.dart';
 import 'push.dart';
 import 'screens.dart';
 import 'session.dart';
+import 'share_screen.dart';
 import 'theme.dart';
 
 Future<void> main() async {
@@ -51,6 +52,7 @@ class _ZorgRemoteAppState extends State<ZorgRemoteApp> {
   final _messenger = GlobalKey<ScaffoldMessengerState>();
   late final AgentNotifications _notifications;
   late final StreamSubscription<String> _errors;
+  late final StreamSubscription<List<LocalFile>> _shared;
   String? _agentToOpen;
 
   @override
@@ -60,12 +62,14 @@ class _ZorgRemoteAppState extends State<ZorgRemoteApp> {
     _errors = widget.session.errors.listen(_showError);
     widget.session.addListener(_openWhenSynced);
     widget.notifier.start(_openAgent);
+    _shared = widget.files.platform.shared.listen(_share);
   }
 
   @override
   void dispose() {
     widget.session.removeListener(_openWhenSynced);
     _errors.cancel();
+    _shared.cancel();
     _notifications.dispose();
     super.dispose();
   }
@@ -88,6 +92,13 @@ class _ZorgRemoteAppState extends State<ZorgRemoteApp> {
     navigator.popUntil((route) => route.isFirst);
     navigator.push(
       MaterialPageRoute<void>(builder: (_) => AgentScreen(agentId: agentId)),
+    );
+  }
+
+  void _share(List<LocalFile> files) {
+    if (!widget.session.syncing) widget.session.startSync();
+    _navigator.currentState?.push(
+      MaterialPageRoute<void>(builder: (_) => ShareScreen(files: files)),
     );
   }
 

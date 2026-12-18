@@ -229,6 +229,20 @@ class ZorgSession extends ChangeNotifier {
     return download.done.future;
   }
 
+  Future<({String upload, String path})?> uploadChunk(
+    String name,
+    List<int> data, {
+    String? upload,
+  }) async {
+    final result = await _command('upload_file', {
+      'name': name,
+      'data': base64Encode(data),
+      'upload': ?upload,
+    });
+    if (result == null) return null;
+    return (upload: result['upload'] as String, path: result['path'] as String);
+  }
+
   Future<TaskList?> createTaskList(String workspaceId, String name) async {
     final result = await _command('create_task_list', {
       'workspace': workspaceId,

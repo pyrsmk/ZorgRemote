@@ -35,7 +35,7 @@ void main() {
     expect(helloFrame('abc', ['zorg']), {
       'type': 'hello',
       'token': 'abc',
-      'version': 4,
+      'version': 5,
       'open': ['zorg'],
     });
     expect(

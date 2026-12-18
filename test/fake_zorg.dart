@@ -210,11 +210,25 @@ class DemoState {
 }
 
 class FakeFilePlatform implements FilePlatform {
+  final _shared = StreamController<List<LocalFile>>.broadcast(sync: true);
+  var images = <LocalFile>[];
+  var files = <LocalFile>[];
   final installed = <String>[];
   final saved = <({String path, String name, String mime})>[];
   final opened = <String>[];
   bool installAllowed = true;
   bool canOpen = true;
+
+  @override
+  Future<List<LocalFile>> pickImages() async => images;
+
+  @override
+  Future<List<LocalFile>> pickFiles() async => files;
+
+  @override
+  Stream<List<LocalFile>> get shared => _shared.stream;
+
+  void share(List<LocalFile> files) => _shared.add(files);
 
   @override
   Future<InstallResult> install(String path) async {

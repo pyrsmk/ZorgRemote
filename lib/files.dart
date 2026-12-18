@@ -11,7 +11,34 @@ import 'session.dart';
 
 enum InstallResult { started, needsPermission }
 
+const uploadChunkSize = 256 * 1024;
+
+class LocalFile {
+  const LocalFile({required this.path, required this.name, required this.mime});
+
+  final String path;
+  final String name;
+  final String mime;
+
+  bool get isImage => mime.startsWith('image/');
+
+  static List<LocalFile> listFrom(Object? files) => [
+    for (final file in (files as List? ?? const []).cast<Map>())
+      LocalFile(
+        path: file['path'] as String,
+        name: file['name'] as String,
+        mime: file['mime'] as String,
+      ),
+  ];
+}
+
 abstract interface class FilePlatform {
+  Future<List<LocalFile>> pickImages();
+
+  Future<List<LocalFile>> pickFiles();
+
+  Stream<List<LocalFile>> get shared;
+
   Future<InstallResult> install(String path);
 
   Future<String> saveToDownloads(
@@ -25,6 +52,31 @@ abstract interface class FilePlatform {
 
 class AndroidFilePlatform implements FilePlatform {
   static const _channel = MethodChannel('app.zorg_remote/files');
+
+  @override
+  Future<List<LocalFile>> pickImages() async =>
+      LocalFile.listFrom(await _channel.invokeMethod<List>('pickImages'));
+
+  @override
+  Future<List<LocalFile>> pickFiles() async =>
+      LocalFile.listFrom(await _channel.invokeMethod<List>('pickFiles'));
+
+  @override
+  late final Stream<List<LocalFile>> shared = _receiveShared();
+
+  Stream<List<LocalFile>> _receiveShared() {
+    final files = StreamController<List<LocalFile>>();
+    _channel.setMethodCallHandler((call) async {
+      if (call.method == 'shared') {
+        files.add(LocalFile.listFrom(call.arguments));
+      }
+    });
+    _channel.invokeMethod<List>('takeShared').then((shared) {
+      final local = LocalFile.listFrom(shared);
+      if (local.isNotEmpty) files.add(local);
+    });
+    return files.stream;
+  }
 
   @override
   Future<InstallResult> install(String path) async =>
@@ -126,6 +178,40 @@ class RemoteFiles {
       rethrow;
     }
     return part.rename(target.path);
+  }
+
+  Future<String?> upload(
+    LocalFile file, {
+    ValueChanged<double>? onProgress,
+  }) async {
+    final local = File(file.path);
+    final size = await local.length();
+    final reader = await local.open();
+    try {
+      String? upload;
+      String? path;
+      var sent = 0;
+      do {
+        final chunk = await reader.read(uploadChunkSize);
+        final received = await session.uploadChunk(
+          file.name,
+          chunk,
+          upload: upload,
+        );
+        if (received == null) return null;
+        (upload: upload, path: path) = received;
+        sent += chunk.length;
+        onProgress?.call(size == 0 ? 1 : sent / size);
+      } while (sent < size);
+      return path;
+    } finally {
+      await reader.close();
+    }
+  }
+
+  Future<void> discard(LocalFile file) async {
+    final folder = File(file.path).parent;
+    if (await folder.exists()) await folder.delete(recursive: true);
   }
 
   File _cached(RemoteFile file) => File(
