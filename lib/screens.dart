@@ -336,7 +336,7 @@ class WorkspaceScreen extends StatefulWidget {
 
 class _WorkspaceScreenState extends State<WorkspaceScreen>
     with SingleTickerProviderStateMixin {
-  late final _tabs = TabController(length: 3, vsync: this);
+  late final _tabs = TabController(length: 2, vsync: this);
 
   @override
   void dispose() {
@@ -366,14 +366,13 @@ class _WorkspaceScreenState extends State<WorkspaceScreen>
                 icon: const Icon(Icons.add),
                 onPressed: session.reachable ? _startAgent : null,
               ),
-              1 => IconButton(
+              _ => IconButton(
                 tooltip: 'New task list',
                 icon: const Icon(Icons.add),
                 onPressed: session.reachable
                     ? () => createTaskList(context, widget.workspaceId)
                     : null,
               ),
-              _ => const SizedBox.shrink(),
             },
           ),
           MoreMenu(
@@ -390,7 +389,6 @@ class _WorkspaceScreenState extends State<WorkspaceScreen>
           tabs: const [
             Tab(text: 'Agents'),
             Tab(text: 'Todos'),
-            Tab(text: 'Projects'),
           ],
         ),
       ),
@@ -403,7 +401,6 @@ class _WorkspaceScreenState extends State<WorkspaceScreen>
               children: [
                 AgentList(agents: session.agentsOf(widget.workspaceId)),
                 TaskListsView(workspaceId: widget.workspaceId),
-                ProjectList(projects: workspace.projects),
               ],
             ),
           ),
@@ -418,59 +415,6 @@ class _WorkspaceScreenState extends State<WorkspaceScreen>
     if (agentId == null) return;
     navigator.push(
       MaterialPageRoute<void>(builder: (_) => AgentScreen(agentId: agentId)),
-    );
-  }
-}
-
-class ProjectList extends StatelessWidget {
-  const ProjectList({super.key, required this.projects});
-
-  final List<Project> projects;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Catppuccin.of(context);
-    if (projects.isEmpty) {
-      return Center(
-        child: Text('No project', style: TextStyle(color: colors.subtext0)),
-      );
-    }
-    return ListView.separated(
-      itemCount: projects.length,
-      separatorBuilder: (_, _) => const Divider(indent: 16, endIndent: 16),
-      itemBuilder: (context, index) {
-        final project = projects[index];
-        return ListTile(
-          leading: Icon(Icons.folder_outlined, color: colors.overlay0),
-          title: Text(project.name, overflow: TextOverflow.ellipsis),
-          subtitle: Text(
-            project.folder,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(color: colors.subtext0),
-          ),
-          trailing: project.branch == null
-              ? null
-              : ConstrainedBox(
-                  constraints: BoxConstraints(
-                    maxWidth: MediaQuery.sizeOf(context).width * 0.4,
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.call_split, size: 14, color: colors.mauve),
-                      const SizedBox(width: 4),
-                      Flexible(
-                        child: Text(
-                          project.branch!,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(fontSize: 12, color: colors.mauve),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-        );
-      },
     );
   }
 }

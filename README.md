@@ -10,7 +10,6 @@ your private [Tailscale](https://tailscale.com) network.
 - Your own list of workspaces, opened from any workspace of Zorg, whether it is shown on the Mac or not; closing one
   on the phone leaves Zorg untouched.
 - The agents of each workspace, live: start, rename and close agents. An asleep workspace wakes when you act on it.
-- The projects of each workspace, with their folder and branch.
 - The task lists of each workspace: add, edit, check and delete tasks; create, rename and delete lists.
 - The conversation of each agent, as Claude Code writes it: your messages, its answers in Markdown and the tools it
   runs.

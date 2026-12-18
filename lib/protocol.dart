@@ -101,14 +101,6 @@ class ZorgState {
     id: json['id'] as String,
     name: json['name'] as String,
     running: json['running'] as bool,
-    projects: [
-      for (final project in json['projects'] as List)
-        Project(
-          name: (project as Map)['name'] as String,
-          folder: project['folder'] as String,
-          branch: project['branch'] as String?,
-        ),
-    ],
   );
 
   static Agent _agent(Map json, String workspaceId) {

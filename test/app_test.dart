@@ -814,20 +814,6 @@ void main() {
     expect(find.textContaining('Zorg unreachable since'), findsOneWidget);
   });
 
-  testWidgets('a workspace shows its projects with their branch', (
-    tester,
-  ) async {
-    await launch(tester);
-    await openWorkspace(tester, 'Blog');
-    await tester.tap(find.text('Projects'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('~/Dev/blog'), findsOneWidget);
-    expect(find.text('draft/zorg-remote'), findsOneWidget);
-    expect(find.text('~/Documents/notes'), findsOneWidget);
-    expect(find.byTooltip('New agent'), findsNothing);
-  });
-
   testWidgets('tasks are added, checked, edited and deleted through Zorg', (
     tester,
   ) async {

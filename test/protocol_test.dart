@@ -80,8 +80,6 @@ void main() {
       final blog = state.workspaces[2];
       expect(blog.name, 'Blog');
       expect(blog.running, isTrue);
-      expect(blog.projects.first.branch, 'draft/zorg-remote');
-      expect(blog.projects.last.branch, isNull);
       expect(state.workspaces.last.running, isFalse);
 
       final tests = state.agents.first;

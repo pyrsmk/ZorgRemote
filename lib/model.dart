@@ -7,17 +7,11 @@ enum AgentState {
 }
 
 class Workspace {
-  Workspace({
-    required this.id,
-    required this.name,
-    this.running = true,
-    this.projects = const [],
-  });
+  Workspace({required this.id, required this.name, this.running = true});
 
   final String id;
   final String name;
   final bool running;
-  final List<Project> projects;
 }
 
 class CatalogEntry {
@@ -30,14 +24,6 @@ class CatalogEntry {
   final String id;
   final String name;
   final List<String> folders;
-}
-
-class Project {
-  const Project({required this.name, required this.folder, this.branch});
-
-  final String name;
-  final String folder;
-  final String? branch;
 }
 
 class TaskList {
