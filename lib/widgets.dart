@@ -8,6 +8,7 @@ String stateLabel(Agent agent) {
   if (agent.isAsleep) return 'Asleep';
   if (agent.state == AgentState.waitingForPermission) return 'Permission';
   if (agent.state == AgentState.waitingForAnswer) return 'Question';
+  if (agent.isFailed) return 'Error';
   if (agent.isFinishedUnread) return 'Finished';
   if (agent.state == AgentState.working) return 'Working';
   return 'Idle';

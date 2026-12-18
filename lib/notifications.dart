@@ -19,7 +19,7 @@ abstract interface class Notifier {
   Future<void> cancel(int id);
 }
 
-enum Attention { permission, question, finished }
+enum Attention { permission, question, failed, finished }
 
 int notificationId(String agentId) {
   var hash = 0x811c9dc5;
@@ -32,6 +32,7 @@ int notificationId(String agentId) {
 Attention? attentionOf(Agent agent) => switch (agent.state) {
   AgentState.waitingForPermission => Attention.permission,
   AgentState.waitingForAnswer => Attention.question,
+  _ when agent.isFailed => Attention.failed,
   _ when agent.isFinishedUnread => Attention.finished,
   _ => null,
 };
@@ -98,6 +99,7 @@ class AgentNotifications {
       title: switch (attention) {
         Attention.permission => '$who asks for a permission',
         Attention.question => '$who asks a question',
+        Attention.failed => '$who stopped on an error',
         Attention.finished => '$who finished',
       },
       body: agent.summary,

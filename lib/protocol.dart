@@ -127,6 +127,7 @@ class ZorgState {
         _ => AgentState.idle,
       },
       unread: json['unread'] as bool,
+      error: json['error'] as String?,
       request: request,
       last: switch (json['last']) {
         final String line => plainText(line),

@@ -74,6 +74,7 @@ class Agent {
     required this.name,
     this.state = AgentState.idle,
     this.unread = false,
+    this.error,
     this.request,
     this.last,
   });
@@ -83,6 +84,7 @@ class Agent {
   final String name;
   final AgentState state;
   final bool unread;
+  final String? error;
   final AgentRequest? request;
   final String? last;
 
@@ -96,9 +98,12 @@ class Agent {
 
   bool get isFinishedUnread => state == AgentState.idle && unread;
 
+  bool get isFailed => isFinishedUnread && error != null;
+
   bool get acceptsMessages => state == AgentState.idle || isAsleep;
 
-  String get summary => request?.description ?? last ?? '';
+  String get summary =>
+      request?.description ?? (isFailed ? error : null) ?? last ?? '';
 }
 
 sealed class AgentRequest {

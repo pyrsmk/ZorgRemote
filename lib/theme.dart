@@ -71,6 +71,7 @@ class Catppuccin extends ThemeExtension<Catppuccin> {
 
   Color stateColor(Agent agent) {
     if (agent.isWaiting) return peach;
+    if (agent.isFailed) return red;
     if (agent.isFinishedUnread) return green;
     if (agent.state == AgentState.working) return blue;
     if (agent.isAsleep) return surface1;

@@ -89,7 +89,11 @@ class AgentTile extends StatelessWidget {
               agent.summary,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: agent.isWaiting ? TextStyle(color: colors.peach) : null,
+              style: switch (agent) {
+                Agent(isWaiting: true) => TextStyle(color: colors.peach),
+                Agent(isFailed: true) => TextStyle(color: colors.red),
+                _ => null,
+              },
             ),
       trailing: Row(
         mainAxisSize: MainAxisSize.min,

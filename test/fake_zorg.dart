@@ -62,12 +62,14 @@ Frame agentFrame(
   String name, {
   String state = 'idle',
   bool unread = false,
+  String? error,
 }) => {
   'id': id,
   'workspace': workspace,
   'name': name,
   'state': state,
   'unread': unread,
+  'error': ?error,
 };
 
 Frame taskFrame(int id, String text, {bool done = false, String? reference}) =>

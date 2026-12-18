@@ -21,9 +21,9 @@ your private [Tailscale](https://tailscale.com) network.
 - Send files to an agent: attach photos or any file to a message, or share them to Zorg Remote from another app and
   pick the agent. They land on the Mac and the message gives the agent their paths.
 - The command that starts an agent is yours to set in the settings (`claude` by default), to use your own profile.
-- Notifications when an agent of your open workspaces needs you or finishes, cleared once you have seen it on the
-  phone or on the Mac. They also come while the app is closed or the phone is away from the Mac's network, through
-  Firebase, and tapping one opens the agent.
+- Notifications when an agent of your open workspaces needs you, finishes or stops on an error (shown in red with
+  its message until you read it), cleared once you have seen it on the phone or on the Mac. They also come while the
+  app is closed or the phone is away from the Mac's network, through Firebase, and tapping one opens the agent.
 - Pairing with Zorg by a QR code; the connection comes back on its own after a network loss.
 
 ## Installation and use

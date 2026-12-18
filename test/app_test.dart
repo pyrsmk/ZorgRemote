@@ -954,6 +954,43 @@ void main() {
   );
 
   testWidgets(
+    'an agent stopped on an error shows it, and notifies it in the background',
+    (tester) async {
+      final remote = await launch(tester);
+      remote.demo.agent('zorg-review')
+        ..['unread'] = true
+        ..['error'] = 'API Error: Connection lost mid-response.';
+      await remote.sendState(tester);
+      final review = tileOf('Review');
+      expect(
+        find.descendant(of: review, matching: find.text('Error')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: review,
+          matching: find.text('API Error: Connection lost mid-response.'),
+        ),
+        findsOneWidget,
+      );
+
+      goToBackground(tester);
+      remote.demo.agent('zorg-review').remove('error');
+      remote.demo.agent('zorg-review')['unread'] = false;
+      await remote.sendState(tester);
+      remote.demo.agent('zorg-review')
+        ..['unread'] = true
+        ..['error'] = 'Agent stopped on an error';
+      await remote.sendState(tester);
+      expect(remote.notifier.shown.values.single, (
+        title: 'Zorg · Review stopped on an error',
+        body: 'Agent stopped on an error',
+        agentId: 'zorg-review',
+      ));
+    },
+  );
+
+  testWidgets(
     'an agent finishing in the background notifies until it is read, and its notification opens it',
     (tester) async {
       final remote = await launch(tester);
