@@ -179,7 +179,7 @@ Future<bool> closeAgent(BuildContext context, Agent agent) async {
     final detail = agent.state == AgentState.working
         ? 'This agent is working. Closing it ends its session.'
         : 'This agent is waiting for you. Closing it ends its session.';
-    if (!await confirmClose(context, name: agent.name, detail: detail)) {
+    if (!await confirmClose(context, name: agent.label, detail: detail)) {
       return false;
     }
   }

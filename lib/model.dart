@@ -58,16 +58,18 @@ class Agent {
     required this.id,
     required this.workspaceId,
     required this.name,
+    String? label,
     this.state = AgentState.idle,
     this.unread = false,
     this.error,
     this.request,
     this.last,
-  });
+  }) : label = label ?? name;
 
   final String id;
   final String workspaceId;
   final String name;
+  final String label;
   final AgentState state;
   final bool unread;
   final String? error;

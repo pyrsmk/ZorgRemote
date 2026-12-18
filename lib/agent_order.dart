@@ -12,6 +12,6 @@ List<Agent> byAttention(Iterable<Agent> agents) {
   return agents.toList()..sort((a, b) {
     final group = attentionGroup(a).compareTo(attentionGroup(b));
     if (group != 0) return group;
-    return a.name.toLowerCase().compareTo(b.name.toLowerCase());
+    return a.label.toLowerCase().compareTo(b.label.toLowerCase());
   });
 }

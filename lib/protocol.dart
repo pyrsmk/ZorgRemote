@@ -75,8 +75,12 @@ class ZorgState {
       workspaces: [for (final workspace in workspaces) _workspace(workspace)],
       agents: [
         for (final workspace in workspaces)
-          for (final agent in workspace['agents'] as List)
-            _agent(agent as Map, workspace['id'] as String),
+          for (final (index, agent) in (workspace['agents'] as List).indexed)
+            _agent(
+              agent as Map,
+              workspace['id'] as String,
+              '${workspace['name']} ${index + 1}',
+            ),
       ],
       taskLists: [
         for (final workspace in workspaces)
@@ -103,12 +107,13 @@ class ZorgState {
     running: json['running'] as bool,
   );
 
-  static Agent _agent(Map json, String workspaceId) {
+  static Agent _agent(Map json, String workspaceId, String label) {
     final request = _request(json['request']);
     return Agent(
       id: json['id'] as String,
       workspaceId: workspaceId,
       name: json['name'] as String,
+      label: label,
       state: switch (json['state']) {
         'asleep' => AgentState.asleep,
         'working' => AgentState.working,

@@ -40,43 +40,112 @@ Future<bool> deleteTaskList(BuildContext context, TaskList list) async {
   return confirmed;
 }
 
-class TaskListsView extends StatelessWidget {
-  const TaskListsView({super.key, required this.workspaceId});
-
-  final String workspaceId;
+class TodosScreen extends StatelessWidget {
+  const TodosScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final lists = ZorgScope.of(context).taskListsOf(workspaceId);
+    final session = ZorgScope.of(context);
     final colors = Catppuccin.of(context);
-    if (lists.isEmpty) {
-      return Center(
-        child: Text('No task list', style: TextStyle(color: colors.subtext0)),
-      );
-    }
-    return ListView.separated(
-      itemCount: lists.length,
-      separatorBuilder: (_, _) => const Divider(indent: 16, endIndent: 16),
-      itemBuilder: (context, index) {
-        final list = lists[index];
-        return ListTile(
-          contentPadding: const EdgeInsets.only(left: 16, right: 4),
-          title: Text(list.name, overflow: TextOverflow.ellipsis),
-          subtitle: Text(
-            '${list.open.length} open · ${list.done.length} done',
-            style: TextStyle(color: colors.subtext0),
+    return Scaffold(
+      appBar: AppBar(title: const Text('Todos')),
+      body: Column(
+        children: [
+          const UnreachableBanner(),
+          Expanded(
+            child: session.workspaces.isEmpty
+                ? Center(
+                    child: Text(
+                      'No open workspace',
+                      style: TextStyle(color: colors.subtext0),
+                    ),
+                  )
+                : ListView(
+                    padding: const EdgeInsets.only(bottom: 16),
+                    children: [
+                      for (final workspace in session.workspaces) ...[
+                        _WorkspaceHeader(workspace),
+                        for (final list in session.taskListsOf(workspace.id))
+                          _TaskListTile(list),
+                        if (session.taskListsOf(workspace.id).isEmpty)
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+                            child: Text(
+                              'No task list',
+                              style: TextStyle(color: colors.subtext0),
+                            ),
+                          ),
+                      ],
+                    ],
+                  ),
           ),
-          trailing: MoreMenu(
-            actions: {
-              'Rename': () => renameTaskList(context, list),
-              'Delete': () => deleteTaskList(context, list),
-            },
+        ],
+      ),
+    );
+  }
+}
+
+class _WorkspaceHeader extends StatelessWidget {
+  const _WorkspaceHeader(this.workspace);
+
+  final Workspace workspace;
+
+  @override
+  Widget build(BuildContext context) {
+    final session = ZorgScope.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(left: 16, top: 16),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              workspace.name,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.titleSmall
+                  ?.copyWith(color: Catppuccin.of(context).blue),
+            ),
           ),
-          onTap: () => Navigator.of(context, rootNavigator: true).push(
-            MaterialPageRoute<void>(builder: (_) => TaskListScreen.of(list)),
+          IconButton(
+            tooltip: 'New task list',
+            icon: const Icon(Icons.add),
+            onPressed: session.reachable
+                ? () => createTaskList(context, workspace.id)
+                : null,
           ),
-        );
-      },
+          MoreMenu(
+            actions: {'Close': () => session.closeWorkspace(workspace.id)},
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _TaskListTile extends StatelessWidget {
+  const _TaskListTile(this.list);
+
+  final TaskList list;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Catppuccin.of(context);
+    return ListTile(
+      contentPadding: const EdgeInsets.only(left: 16, right: 4),
+      title: Text(list.name, overflow: TextOverflow.ellipsis),
+      subtitle: Text(
+        '${list.open.length} open · ${list.done.length} done',
+        style: TextStyle(color: colors.subtext0),
+      ),
+      trailing: MoreMenu(
+        actions: {
+          'Rename': () => renameTaskList(context, list),
+          'Delete': () => deleteTaskList(context, list),
+        },
+      ),
+      onTap: () => Navigator.of(
+        context,
+        rootNavigator: true,
+      ).push(MaterialPageRoute<void>(builder: (_) => TaskListScreen.of(list))),
     );
   }
 }

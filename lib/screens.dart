@@ -1,9 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'agent_list.dart';
-import 'agent_order.dart';
 import 'agent_screen.dart';
-import 'model.dart';
 import 'pairing_screen.dart';
 import 'session.dart';
 import 'settings_screen.dart';
@@ -95,7 +93,6 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  final _workspacesNavigator = GlobalKey<NavigatorState>();
   int _tab = 0;
 
   @override
@@ -103,31 +100,14 @@ class _HomeScreenState extends State<HomeScreen> {
     return Scaffold(
       body: IndexedStack(
         index: _tab,
-        children: [
-          const ActivityScreen(),
-          NavigatorPopHandler<void>(
-            enabled: _tab == 1,
-            onPopWithResult: (_) =>
-                _workspacesNavigator.currentState!.maybePop(),
-            child: Navigator(
-              key: _workspacesNavigator,
-              onGenerateRoute: (_) => MaterialPageRoute<void>(
-                builder: (_) => const WorkspacesScreen(),
-              ),
-            ),
-          ),
-          const SettingsScreen(),
-        ],
+        children: const [AgentsScreen(), TodosScreen(), SettingsScreen()],
       ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _tab,
         onDestinationSelected: (tab) => setState(() => _tab = tab),
         destinations: const [
-          NavigationDestination(icon: Icon(Icons.bolt), label: 'Activity'),
-          NavigationDestination(
-            icon: Icon(Icons.folder_outlined),
-            label: 'Workspaces',
-          ),
+          NavigationDestination(icon: Icon(Icons.bolt), label: 'Agents'),
+          NavigationDestination(icon: Icon(Icons.checklist), label: 'Todos'),
           NavigationDestination(
             icon: Icon(Icons.settings_outlined),
             label: 'Settings',
@@ -138,42 +118,21 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 }
 
-class ActivityScreen extends StatelessWidget {
-  const ActivityScreen({super.key});
+class AgentsScreen extends StatelessWidget {
+  const AgentsScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
     final session = ZorgScope.of(context);
-    return Scaffold(
-      appBar: AppBar(title: const Text('Activity')),
-      body: Column(
-        children: [
-          const UnreachableBanner(),
-          Expanded(
-            child: AgentList(agents: session.agents, showWorkspace: true),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class WorkspacesScreen extends StatelessWidget {
-  const WorkspacesScreen({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final session = ZorgScope.of(context);
-    final colors = Catppuccin.of(context);
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Workspaces'),
+        title: const Text('Agents'),
         actions: [
           IconButton(
-            tooltip: 'Open workspace',
+            tooltip: 'New agent',
             icon: const Icon(Icons.add),
-            onPressed: session.reachable && session.closedWorkspaces.isNotEmpty
-                ? () => pickWorkspace(context)
+            onPressed: session.reachable && session.catalog.isNotEmpty
+                ? () => startAgent(context)
                 : null,
           ),
         ],
@@ -181,96 +140,29 @@ class WorkspacesScreen extends StatelessWidget {
       body: Column(
         children: [
           const UnreachableBanner(),
-          Expanded(
-            child: session.workspaces.isEmpty
-                ? Center(
-                    child: Text(
-                      'No open workspace',
-                      style: TextStyle(color: colors.subtext0),
-                    ),
-                  )
-                : ListView(
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-                    children: [
-                      for (final workspace in session.workspaces)
-                        WorkspaceCard(workspace: workspace),
-                    ],
-                  ),
-          ),
+          Expanded(child: AgentList(agents: session.agents)),
         ],
       ),
     );
   }
 }
 
-class WorkspaceCard extends StatelessWidget {
-  const WorkspaceCard({super.key, required this.workspace});
-
-  final Workspace workspace;
-
-  @override
-  Widget build(BuildContext context) {
-    final session = ZorgScope.of(context);
-    final agents = byAttention(session.agentsOf(workspace.id));
-    final colors = Catppuccin.of(context);
-    return Card(
-      margin: const EdgeInsets.only(bottom: 8),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: () => Navigator.of(context).push(
-          MaterialPageRoute<void>(
-            builder: (_) => WorkspaceScreen(workspaceId: workspace.id),
-          ),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.only(left: 16, top: 4, bottom: 4),
-          child: Row(
-            children: [
-              Expanded(
-                child: Text(
-                  workspace.name,
-                  style: Theme.of(context).textTheme.titleMedium,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-              if (!workspace.running)
-                Padding(
-                  padding: const EdgeInsets.only(left: 4),
-                  child: Tooltip(
-                    message: 'Asleep',
-                    child: Icon(
-                      Icons.bedtime_outlined,
-                      size: 16,
-                      color: colors.overlay0,
-                    ),
-                  ),
-                ),
-              for (final agent in agents)
-                Padding(
-                  padding: const EdgeInsets.only(left: 4),
-                  child: StateDot(agent),
-                ),
-              MoreMenu(
-                actions: {'Close': () => session.closeWorkspace(workspace.id)},
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-Future<void> pickWorkspace(BuildContext context) async {
+Future<void> startAgent(BuildContext context) async {
   final session = ZorgScope.of(context);
-  final id = await showModalBottomSheet<String>(
+  final navigator = Navigator.of(context, rootNavigator: true);
+  final workspaceId = await showModalBottomSheet<String>(
     context: context,
     useRootNavigator: true,
     isScrollControlled: true,
     showDragHandle: true,
     builder: (_) => const _WorkspacePicker(),
   );
-  if (id != null) session.openWorkspace(id);
+  if (workspaceId == null) return;
+  final agentId = await session.startAgent(workspaceId);
+  if (agentId == null) return;
+  navigator.push(
+    MaterialPageRoute<void>(builder: (_) => AgentScreen(agentId: agentId)),
+  );
 }
 
 class _WorkspacePicker extends StatelessWidget {
@@ -278,7 +170,7 @@ class _WorkspacePicker extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final entries = ZorgScope.of(context).closedWorkspaces;
+    final entries = ZorgScope.of(context).catalog;
     final colors = Catppuccin.of(context);
     return ConstrainedBox(
       constraints: BoxConstraints(
@@ -291,7 +183,7 @@ class _WorkspacePicker extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
             child: Text(
-              'Open workspace',
+              'New agent in',
               style: Theme.of(context).textTheme.titleMedium,
             ),
           ),
@@ -321,100 +213,6 @@ class _WorkspacePicker extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
-}
-
-class WorkspaceScreen extends StatefulWidget {
-  const WorkspaceScreen({super.key, required this.workspaceId});
-
-  final String workspaceId;
-
-  @override
-  State<WorkspaceScreen> createState() => _WorkspaceScreenState();
-}
-
-class _WorkspaceScreenState extends State<WorkspaceScreen>
-    with SingleTickerProviderStateMixin {
-  late final _tabs = TabController(length: 2, vsync: this);
-
-  @override
-  void dispose() {
-    _tabs.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final session = ZorgScope.of(context);
-    final workspace = session.workspace(widget.workspaceId);
-    if (workspace == null) {
-      return Scaffold(
-        appBar: AppBar(),
-        body: const Center(child: Text('This workspace is closed.')),
-      );
-    }
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(workspace.name),
-        actions: [
-          ListenableBuilder(
-            listenable: _tabs,
-            builder: (context, _) => switch (_tabs.index) {
-              0 => IconButton(
-                tooltip: 'New agent',
-                icon: const Icon(Icons.add),
-                onPressed: session.reachable ? _startAgent : null,
-              ),
-              _ => IconButton(
-                tooltip: 'New task list',
-                icon: const Icon(Icons.add),
-                onPressed: session.reachable
-                    ? () => createTaskList(context, widget.workspaceId)
-                    : null,
-              ),
-            },
-          ),
-          MoreMenu(
-            actions: {
-              'Close': () {
-                session.closeWorkspace(workspace.id);
-                Navigator.of(context).pop();
-              },
-            },
-          ),
-        ],
-        bottom: TabBar(
-          controller: _tabs,
-          tabs: const [
-            Tab(text: 'Agents'),
-            Tab(text: 'Todos'),
-          ],
-        ),
-      ),
-      body: Column(
-        children: [
-          const UnreachableBanner(),
-          Expanded(
-            child: TabBarView(
-              controller: _tabs,
-              children: [
-                AgentList(agents: session.agentsOf(widget.workspaceId)),
-                TaskListsView(workspaceId: widget.workspaceId),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Future<void> _startAgent() async {
-    final navigator = Navigator.of(context, rootNavigator: true);
-    final agentId = await ZorgScope.of(context).startAgent(widget.workspaceId);
-    if (agentId == null) return;
-    navigator.push(
-      MaterialPageRoute<void>(builder: (_) => AgentScreen(agentId: agentId)),
     );
   }
 }

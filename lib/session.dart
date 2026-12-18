@@ -71,8 +71,7 @@ class ZorgSession extends ChangeNotifier {
 
   List<String> get openWorkspaces => List.unmodifiable(_openIds);
 
-  List<CatalogEntry> get closedWorkspaces =>
-      _catalog.where((entry) => !_openIds.contains(entry.id)).toList();
+  List<CatalogEntry> get catalog => List.unmodifiable(_catalog);
 
   List<Agent> get agents => List.unmodifiable(_agents);
 
@@ -135,6 +134,7 @@ class ZorgSession extends ChangeNotifier {
   }
 
   Future<String?> startAgent(String workspaceId) async {
+    openWorkspace(workspaceId);
     final result = await _command('start_agent', {
       'workspace': workspaceId,
       'agent_command': agentCommand,
@@ -144,9 +144,6 @@ class ZorgSession extends ChangeNotifier {
     await _until(() => agent(agentId) != null);
     return agentId;
   }
-
-  void renameAgent(String id, String name) =>
-      _command('rename_agent', {'agent': id, 'name': name});
 
   void closeAgent(String id) => _command('close_agent', {'agent': id});
 

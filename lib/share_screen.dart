@@ -44,7 +44,6 @@ class ShareScreen extends StatelessWidget {
           Expanded(
             child: AgentList(
               agents: session.agents,
-              showWorkspace: true,
               onOpen: (agent) => Navigator.of(context).pushReplacement(
                 MaterialPageRoute<void>(
                   builder: (_) =>

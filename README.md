@@ -6,11 +6,11 @@ your private [Tailscale](https://tailscale.com) network.
 
 ## Features
 
-- Every agent at a glance, the ones waiting for you first.
-- Your own list of workspaces, opened from any workspace of Zorg, whether it is shown on the Mac or not; closing one
-  on the phone leaves Zorg untouched.
-- The agents of each workspace, live: start, rename and close agents. An asleep workspace wakes when you act on it.
-- The task lists of each workspace: add, edit, check and delete tasks; create, rename and delete lists.
+- Every agent of your open workspaces at a glance, the ones waiting for you first, each named after its workspace
+  and numbered (“Zorg 1”, “Zorg 2”). An asleep workspace wakes when you act on it.
+- Start an agent in any workspace of Zorg, whether it is shown on the Mac or not: the workspace opens on the phone
+  with it. Close agents, and close workspaces from the phone without touching Zorg.
+- The task lists of each open workspace: add, edit, check and delete tasks; create, rename and delete lists.
 - The conversation of each agent, as Claude Code writes it: your messages, its answers in Markdown and the tools it
   runs.
 - Answer an agent from the phone: allow or deny a permission, pick the answers to its questions or reply in your own

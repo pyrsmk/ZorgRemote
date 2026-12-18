@@ -63,34 +63,30 @@ class _AgentScreenState extends State<AgentScreen> {
       );
     }
     final colors = Catppuccin.of(context);
-    final workspace = session.workspace(agent.workspaceId);
     final thread = session.thread(agent.id);
     final request = agent.request;
     final entries = thread?.entries ?? const <ThreadEntry>[];
     return Scaffold(
       appBar: AppBar(
         titleSpacing: 0,
-        title: InkWell(
-          onTap: session.reachable ? () => _rename(agent) : null,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(agent.name, overflow: TextOverflow.ellipsis),
-              Row(
-                children: [
-                  StateDot(agent, size: 8),
-                  const SizedBox(width: 6),
-                  Flexible(
-                    child: Text(
-                      [?workspace?.name, stateLabel(agent)].join(' · '),
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 12, color: colors.subtext0),
-                    ),
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(agent.label, overflow: TextOverflow.ellipsis),
+            Row(
+              children: [
+                StateDot(agent, size: 8),
+                const SizedBox(width: 6),
+                Flexible(
+                  child: Text(
+                    stateLabel(agent),
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 12, color: colors.subtext0),
                   ),
-                ],
-              ),
-            ],
-          ),
+                ),
+              ],
+            ),
+          ],
         ),
         actions: [
           MoreMenu(
@@ -321,17 +317,6 @@ class _AgentScreenState extends State<AgentScreen> {
     for (final file in attachments) {
       _files.discard(file);
     }
-  }
-
-  Future<void> _rename(Agent agent) async {
-    final session = ZorgScope.of(context);
-    final name = await askName(
-      context,
-      title: 'Rename the agent',
-      action: 'Rename',
-      initial: agent.name,
-    );
-    if (name != null) session.renameAgent(agent.id, name);
   }
 }
 

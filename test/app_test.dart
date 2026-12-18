@@ -145,10 +145,23 @@ Future<void> openSettings(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
-Future<void> openWorkspace(WidgetTester tester, String name) async {
-  await tester.tap(find.text('Workspaces'));
+Future<void> openTodos(WidgetTester tester) async {
+  await tester.tap(find.text('Todos'));
   await tester.pumpAndSettle();
-  await tester.tap(find.text(name));
+}
+
+Finder headerOf(String workspace) =>
+    find.ancestor(of: find.text(workspace), matching: find.byType(Row));
+
+Future<void> startAgentIn(WidgetTester tester, String workspace) async {
+  await tester.tap(find.byTooltip('New agent'));
+  await tester.pumpAndSettle();
+  await tester.tap(
+    find.descendant(
+      of: find.byType(BottomSheet),
+      matching: find.text(workspace),
+    ),
+  );
   await tester.pumpAndSettle();
 }
 
@@ -179,7 +192,7 @@ void main() {
 
       await remote.sendState(tester);
       expect(find.text('Connecting to Zorg…'), findsNothing);
-      expect(find.text('Activity'), findsWidgets);
+      expect(find.text('Agents'), findsWidgets);
 
       await openSettings(tester);
       await tester.tap(find.text('Stop syncing'));
@@ -208,30 +221,31 @@ void main() {
     expect(remote.stored, isNull);
   });
 
-  testWidgets('the activity lists every agent, the ones waiting first', (
-    tester,
-  ) async {
-    await launch(tester);
-    final names = tester
-        .widgetList<ListTile>(find.byType(ListTile))
-        .map((tile) => (tile.title! as Text).textSpan!.toPlainText())
-        .toList();
+  testWidgets(
+    'the agents of the open workspaces come by attention, named after their workspace',
+    (tester) async {
+      await launch(tester);
+      final names = tester
+          .widgetList<ListTile>(find.byType(ListTile))
+          .map((tile) => (tile.title! as Text).data)
+          .toList();
 
-    expect(names, [
-      'Zorg · Claude 2',
-      'Zorg Remote · UI',
-      'Zorg · Docs',
-      'Zorg · Claude 1',
-      'Blog · Draft',
-      'Zorg · Review',
-      'Zorg Remote · Theme',
-      'Notes · Sorter',
-    ]);
-  });
+      expect(names, [
+        'Zorg 1',
+        'Zorg Remote 1',
+        'Zorg 2',
+        'Blog 1',
+        'Zorg 3',
+        'Zorg 4',
+        'Zorg Remote 2',
+        'Notes 1',
+      ]);
+    },
+  );
 
   testWidgets('opening a finished agent marks it read once', (tester) async {
     final remote = await launch(tester);
-    await tester.tap(tileOf('Docs'));
+    await tester.tap(tileOf('Zorg 2'));
     await tester.pumpAndSettle();
 
     expect(remote.zorgSide.commands, [
@@ -250,7 +264,7 @@ void main() {
     tester,
   ) async {
     final remote = await launch(tester);
-    await tester.tap(tileOf('Review'));
+    await tester.tap(tileOf('Zorg 4'));
     await tester.pumpAndSettle();
     expect(remote.zorgSide.lastCommand, {
       ...remote.zorgSide.lastCommand,
@@ -353,7 +367,7 @@ void main() {
     tester,
   ) async {
     final remote = await launch(tester);
-    await tester.tap(tileOf('Review'));
+    await tester.tap(tileOf('Zorg 4'));
     await tester.pumpAndSettle();
     remote.zorgSide.drop();
     await tester.pump();
@@ -384,13 +398,13 @@ void main() {
     await remote.sendState(tester);
     expect(
       find.descendant(
-        of: tileOf('Review'),
+        of: tileOf('Zorg 4'),
         matching: find.text('Bash: rm -rf build'),
       ),
       findsOneWidget,
     );
 
-    await tester.tap(tileOf('Review'));
+    await tester.tap(tileOf('Zorg 4'));
     await tester.pumpAndSettle();
     remote.zorgSide.receive(threadFrame('zorg-review', []));
     await tester.pumpAndSettle();
@@ -435,10 +449,10 @@ void main() {
       };
     await remote.sendState(tester);
     expect(
-      find.descendant(of: tileOf('Review'), matching: find.text('Question')),
+      find.descendant(of: tileOf('Zorg 4'), matching: find.text('Question')),
       findsOneWidget,
     );
-    await tester.tap(tileOf('Review'));
+    await tester.tap(tileOf('Zorg 4'));
     await tester.pumpAndSettle();
     remote.zorgSide.receive(threadFrame('zorg-review', []));
     await tester.pumpAndSettle();
@@ -527,7 +541,7 @@ void main() {
     tester,
   ) async {
     final remote = await launch(tester);
-    await tester.tap(tileOf('Review'));
+    await tester.tap(tileOf('Zorg 4'));
     await tester.pumpAndSettle();
     remote.zorgSide.receive(
       threadFrame('zorg-review', [
@@ -565,18 +579,18 @@ void main() {
   ) async {
     final remote = await launch(tester);
     await tester.tap(
-      find.descendant(of: tileOf('Claude 1'), matching: find.byTooltip('More')),
+      find.descendant(of: tileOf('Zorg 3'), matching: find.byTooltip('More')),
     );
     await tester.pumpAndSettle();
     await tester.tap(find.text('Close').last);
     await tester.pumpAndSettle();
-    expect(find.text('Close “Claude 1”?'), findsOneWidget);
+    expect(find.text('Close “Zorg 3”?'), findsOneWidget);
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
     expect(remote.zorgSide.commands, isEmpty);
 
     await tester.tap(
-      find.descendant(of: tileOf('Review'), matching: find.byTooltip('More')),
+      find.descendant(of: tileOf('Zorg 4'), matching: find.byTooltip('More')),
     );
     await tester.pumpAndSettle();
     await tester.tap(find.text('Close').last);
@@ -588,10 +602,7 @@ void main() {
 
   testWidgets('a new agent opens once Zorg has started it', (tester) async {
     final remote = await launch(tester);
-    await openWorkspace(tester, 'Blog');
-
-    await tester.tap(find.byTooltip('New agent'));
-    await tester.pump();
+    await startAgentIn(tester, 'Blog');
     expect(remote.zorgSide.lastCommand['command'], 'start_agent');
     expect(remote.zorgSide.lastCommand['workspace'], 'blog');
 
@@ -604,20 +615,57 @@ void main() {
     await remote.sendState(tester);
     await tester.pumpAndSettle();
 
-    expect(find.widgetWithText(AppBar, 'Claude 3'), findsOneWidget);
+    expect(find.widgetWithText(AppBar, 'Blog 2'), findsOneWidget);
   });
+
+  testWidgets(
+    'a new agent in a workspace of Zorg opens that workspace on the phone',
+    (tester) async {
+      final remote = await launch(tester);
+      await tester.tap(find.byTooltip('New agent'));
+      await tester.pumpAndSettle();
+      expect(find.text('~/Dev/site'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(BottomSheet),
+          matching: find.text('Blog'),
+        ),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.text('Website'));
+      await tester.pumpAndSettle();
+      final commands = remote.zorgSide.commands;
+      expect(commands[commands.length - 2], {
+        ...commands[commands.length - 2],
+        'command': 'set_open',
+        'workspaces': ['zorg', 'remote', 'blog', 'notes', 'site'],
+      });
+      expect(commands.last, {
+        ...commands.last,
+        'command': 'start_agent',
+        'workspace': 'site',
+      });
+      expect(remote.storedOpen, ['zorg', 'remote', 'blog', 'notes', 'site']);
+
+      remote.zorgSide.answer(commands[commands.length - 2]);
+      remote.zorgSide.answer(commands.last, extra: {'agent': 'site-new'});
+      remote.demo.open.add('site');
+      remote.demo.agents.add(agentFrame('site-new', 'site', 'Claude 1'));
+      await remote.sendState(tester);
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(AppBar, 'Website 1'), findsOneWidget);
+    },
+  );
 
   testWidgets('closing a workspace only removes it from the phone, at once', (
     tester,
   ) async {
     final remote = await launch(tester);
-    await openWorkspace(tester, 'Blog');
+    await openTodos(tester);
 
     await tester.tap(
-      find.descendant(
-        of: find.widgetWithText(AppBar, 'Blog'),
-        matching: find.byTooltip('More'),
-      ),
+      find.descendant(of: headerOf('Blog'), matching: find.byTooltip('More')),
     );
     await tester.pumpAndSettle();
     await tester.tap(find.text('Close'));
@@ -631,47 +679,6 @@ void main() {
     });
     expect(remote.storedOpen, ['zorg', 'remote', 'notes']);
     expect(remote.session.openWorkspaces, ['zorg', 'remote', 'notes']);
-  });
-
-  testWidgets('a workspace of Zorg is opened on the phone from its catalog', (
-    tester,
-  ) async {
-    final remote = await launch(tester);
-    await tester.tap(find.text('Workspaces'));
-    await tester.pumpAndSettle();
-
-    await tester.tap(find.byTooltip('Open workspace'));
-    await tester.pumpAndSettle();
-    expect(find.text('~/Dev/site'), findsOneWidget);
-    expect(
-      find.descendant(
-        of: find.byType(BottomSheet),
-        matching: find.text('Blog'),
-      ),
-      findsNothing,
-    );
-
-    await tester.tap(find.text('Website'));
-    await tester.pumpAndSettle();
-    expect(remote.zorgSide.lastCommand, {
-      ...remote.zorgSide.lastCommand,
-      'command': 'set_open',
-      'workspaces': ['zorg', 'remote', 'blog', 'notes', 'site'],
-    });
-    expect(remote.storedOpen, ['zorg', 'remote', 'blog', 'notes', 'site']);
-
-    remote.zorgSide.answer(remote.zorgSide.lastCommand);
-    remote.demo.open.add('site');
-    await remote.sendState(tester);
-    await tester.pumpAndSettle();
-    expect(find.text('Website'), findsOneWidget);
-    expect(find.byTooltip('Asleep'), findsNWidgets(2));
-    expect(
-      tester
-          .widget<IconButton>(find.widgetWithIcon(IconButton, Icons.add))
-          .onPressed,
-      isNull,
-    );
   });
 
   testWidgets('a workspace deleted in Zorg leaves the phone', (tester) async {
@@ -692,11 +699,11 @@ void main() {
   ) async {
     final remote = await launch(tester);
     expect(
-      find.descendant(of: tileOf('Sorter'), matching: find.text('Asleep')),
+      find.descendant(of: tileOf('Notes 1'), matching: find.text('Asleep')),
       findsOneWidget,
     );
 
-    await tester.tap(tileOf('Sorter'));
+    await tester.tap(tileOf('Notes 1'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'Sort the notes');
     await tester.pump();
@@ -726,9 +733,14 @@ void main() {
     expect(find.text('perso'), findsOneWidget);
     expect(remote.storedCommand, 'perso');
 
-    await openWorkspace(tester, 'Blog');
-    await tester.tap(find.byTooltip('New agent'));
-    await tester.pump();
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NavigationBar),
+        matching: find.text('Agents'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await startAgentIn(tester, 'Blog');
     expect(remote.zorgSide.lastCommand, {
       ...remote.zorgSide.lastCommand,
       'command': 'start_agent',
@@ -737,29 +749,13 @@ void main() {
     });
   });
 
-  testWidgets('an agent can be renamed from its screen', (tester) async {
-    final remote = await launch(tester);
-    await tester.tap(tileOf('Review'));
-    await tester.pumpAndSettle();
-
-    await tester.tap(find.text('Review'));
-    await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField).last, 'Reviewer');
-    await tester.tap(find.text('Rename'));
-    await tester.pumpAndSettle();
-
-    expect(remote.zorgSide.lastCommand['command'], 'rename_agent');
-    expect(remote.zorgSide.lastCommand['name'], 'Reviewer');
-  });
-
   testWidgets('an error of Zorg shows to the user', (tester) async {
     final remote = await launch(tester);
-    await tester.tap(tileOf('Review'));
+    await tester.tap(
+      find.descendant(of: tileOf('Zorg 4'), matching: find.byTooltip('More')),
+    );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Review'));
-    await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField).last, 'Reviewer');
-    await tester.tap(find.text('Rename'));
+    await tester.tap(find.text('Close').last);
     await tester.pumpAndSettle();
 
     remote.zorgSide.answer(
@@ -780,9 +776,9 @@ void main() {
       remote.zorgSide.drop();
       await tester.pump();
       expect(find.textContaining('Zorg unreachable since'), findsOneWidget);
-      expect(find.textContaining('Claude 2'), findsOneWidget);
+      expect(find.textContaining('Zorg 1'), findsOneWidget);
 
-      await tester.tap(tileOf('Claude 2'));
+      await tester.tap(tileOf('Zorg 1'));
       await tester.pumpAndSettle();
       expect(tester.widget<TextField>(find.byType(TextField)).enabled, isFalse);
 
@@ -818,9 +814,7 @@ void main() {
     tester,
   ) async {
     final remote = await launch(tester);
-    await openWorkspace(tester, 'Zorg Remote');
-    await tester.tap(find.text('Todos'));
-    await tester.pumpAndSettle();
+    await openTodos(tester);
     expect(find.text('1 open · 1 done'), findsOneWidget);
     await tester.tap(find.text('Launch'));
     await tester.pumpAndSettle();
@@ -878,12 +872,15 @@ void main() {
     'a new task list opens once Zorg has created it, and deleting one asks first',
     (tester) async {
       final remote = await launch(tester);
-      await openWorkspace(tester, 'Blog');
-      await tester.tap(find.text('Todos'));
-      await tester.pumpAndSettle();
-      expect(find.text('No task list'), findsOneWidget);
+      await openTodos(tester);
+      expect(find.text('No task list'), findsNWidgets(2));
 
-      await tester.tap(find.byTooltip('New task list'));
+      await tester.tap(
+        find.descendant(
+          of: headerOf('Blog'),
+          matching: find.byTooltip('New task list'),
+        ),
+      );
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField), 'Posts');
       await tester.tap(find.text('Create'));
@@ -947,7 +944,7 @@ void main() {
         ..['unread'] = true
         ..['error'] = 'API Error: Connection lost mid-response.';
       await remote.sendState(tester);
-      final review = tileOf('Review');
+      final review = tileOf('Zorg 4');
       expect(
         find.descendant(of: review, matching: find.text('Error')),
         findsOneWidget,
@@ -994,7 +991,7 @@ void main() {
       goToForeground(tester);
       remote.notifier.open('zorg-watch');
       await tester.pumpAndSettle();
-      expect(find.widgetWithText(AppBar, 'Claude 1'), findsOneWidget);
+      expect(find.widgetWithText(AppBar, 'Zorg 3'), findsOneWidget);
 
       remote.demo.agent('zorg-watch')['unread'] = false;
       await remote.sendState(tester);
@@ -1118,7 +1115,7 @@ void main() {
 
       await remote.sendState(tester);
       await tester.pumpAndSettle();
-      expect(find.widgetWithText(AppBar, 'Claude 1'), findsOneWidget);
+      expect(find.widgetWithText(AppBar, 'Zorg 3'), findsOneWidget);
     },
   );
 
@@ -1138,7 +1135,7 @@ void main() {
       remote.platform
         ..images = [local('shot.png', 'image/png')]
         ..files = [local('notes.txt', 'text/plain')];
-      await tester.tap(tileOf('Review'));
+      await tester.tap(tileOf('Zorg 4'));
       await tester.pumpAndSettle();
       for (final source in ['Photos', 'Files']) {
         await tester.tap(find.byTooltip('Attach files'));
@@ -1199,9 +1196,9 @@ void main() {
     expect(find.widgetWithText(AppBar, 'Send to an agent'), findsOneWidget);
     expect(find.text('shot.png'), findsOneWidget);
 
-    await tester.tap(tileOf('Review'));
+    await tester.tap(tileOf('Zorg 4'));
     await tester.pumpAndSettle();
-    expect(find.widgetWithText(AppBar, 'Review'), findsOneWidget);
+    expect(find.widgetWithText(AppBar, 'Zorg 4'), findsOneWidget);
     expect(find.widgetWithText(InputChip, 'shot.png'), findsOneWidget);
     await tester.pageBack();
     await tester.pumpAndSettle();
