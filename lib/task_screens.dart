@@ -70,7 +70,7 @@ class TodosScreen extends StatelessWidget {
                           _TaskListTile(list),
                         if (session.taskListsOf(workspace.id).isEmpty)
                           Padding(
-                            padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+                            padding: const EdgeInsets.fromLTRB(28, 0, 16, 4),
                             child: Text(
                               'No task list',
                               style: TextStyle(color: colors.overlay1),
@@ -150,22 +150,28 @@ class _TaskListTile extends StatelessWidget {
     final open = list.open.length;
     return ListTile(
       visualDensity: const VisualDensity(vertical: -3),
+      contentPadding: const EdgeInsets.only(left: 28, right: 4),
       leading: const Icon(LucideIcons.listTodo, size: 20),
       minLeadingWidth: 20,
       horizontalTitleGap: 14,
       title: Text(list.name, overflow: TextOverflow.ellipsis),
-      trailing: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-        decoration: BoxDecoration(
-          color: colors.surface0,
-          borderRadius: BorderRadius.circular(10),
-        ),
-        child: Text(
-          '$open',
-          style: TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.w600,
-            color: open == 0 ? colors.overlay1 : colors.text,
+      trailing: SizedBox(
+        width: 40,
+        child: Center(
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+            decoration: BoxDecoration(
+              color: colors.surface0,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Text(
+              '$open',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: open == 0 ? colors.overlay1 : colors.text,
+              ),
+            ),
           ),
         ),
       ),
