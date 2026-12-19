@@ -25,6 +25,7 @@ class _RequestCardState extends State<RequestCard> {
   };
   bool _sending = false;
   bool _sent = false;
+  int _page = 0;
 
   @override
   void dispose() {
@@ -108,84 +109,197 @@ class _RequestCardState extends State<RequestCard> {
   ];
 
   List<Widget> _question(QuestionRequest request) {
+    final questions = request.questions;
+    if (questions.length == 1) {
+      return [
+        ..._questionPage(request, 0),
+        _ownWords(single: true),
+        const SizedBox(height: 12),
+        _answerButton(request),
+      ];
+    }
+    return [
+      _steps(questions),
+      const SizedBox(height: 14),
+      if (_page < questions.length) ...[
+        ..._questionPage(request, _page),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            if (_page > 0) _back(),
+            const Spacer(),
+            OutlinedButton(
+              onPressed: _enabled ? () => setState(() => _page++) : null,
+              child: const Text('Next'),
+            ),
+          ],
+        ),
+      ] else ...[
+        ..._review(questions),
+        _ownWords(single: false),
+        const SizedBox(height: 12),
+        _answerButton(request),
+        Align(alignment: Alignment.centerLeft, child: _back()),
+      ],
+    ];
+  }
+
+  Widget _steps(List<RequestQuestion> questions) {
     final colors = Catppuccin.of(context);
-    final single = request.questions.length == 1;
+    Widget step(int page, String label, {bool done = false}) {
+      final current = page == _page;
+      return InkWell(
+        onTap: _enabled ? () => setState(() => _page = page) : null,
+        borderRadius: BorderRadius.circular(8),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          decoration: BoxDecoration(
+            color: current ? colors.indigo.withValues(alpha: 0.18) : null,
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(
+              color: current ? colors.indigo : colors.surface1,
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (done) ...[
+                Icon(LucideIcons.check, size: 14, color: colors.green),
+                const SizedBox(width: 4),
+              ],
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: current ? colors.text : colors.subtext0,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return Wrap(
+      spacing: 6,
+      runSpacing: 6,
+      children: [
+        for (final (index, question) in questions.indexed)
+          step(index, switch (question.header) {
+            final header? when header.isNotEmpty => header,
+            _ => 'Question ${index + 1}',
+          }, done: _choices[index].isNotEmpty),
+        step(questions.length, 'Review'),
+      ],
+    );
+  }
+
+  List<Widget> _questionPage(QuestionRequest request, int index) {
+    final colors = Catppuccin.of(context);
+    final question = request.questions[index];
+    final paged = request.questions.length > 1;
+    return [
+      if (question.header case final header? when header.isNotEmpty && !paged)
+        Text(
+          header.toUpperCase(),
+          style: TextStyle(
+            fontSize: 11,
+            letterSpacing: 0.8,
+            color: colors.subtext0,
+          ),
+        ),
+      Text(
+        question.question,
+        style: const TextStyle(fontWeight: FontWeight.w600),
+      ),
+      const SizedBox(height: 6),
+      for (final (option, choice) in question.options.indexed)
+        _OptionTile(
+          option: choice,
+          multi: question.multi,
+          selected: _choices[index].contains(option),
+          onTap: _enabled
+              ? () => setState(() {
+                  final selected = _choices[index];
+                  if (question.multi) {
+                    if (!selected.remove(option)) selected.add(option);
+                  } else {
+                    selected
+                      ..clear()
+                      ..add(option);
+                    if (paged) _page = index + 1;
+                  }
+                })
+              : null,
+        ),
+    ];
+  }
+
+  List<Widget> _review(List<RequestQuestion> questions) {
+    final colors = Catppuccin.of(context);
+    return [
+      for (final (index, question) in questions.indexed) ...[
+        Text(
+          question.question,
+          style: TextStyle(fontSize: 12, color: colors.subtext0),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          _choices[index].isEmpty
+              ? '—'
+              : [
+                  for (final option in _choices[index].toList()..sort())
+                    question.options[option].label,
+                ].join(', '),
+          style: const TextStyle(fontWeight: FontWeight.w600),
+        ),
+        const SizedBox(height: 10),
+      ],
+    ];
+  }
+
+  Widget _back() => TextButton.icon(
+    onPressed: _enabled ? () => setState(() => _page--) : null,
+    icon: const Icon(LucideIcons.chevronLeft, size: 16),
+    label: const Text('Back'),
+  );
+
+  Widget _ownWords({required bool single}) => TextField(
+    controller: _text,
+    enabled: _enabled,
+    minLines: 1,
+    maxLines: 4,
+    textCapitalization: TextCapitalization.sentences,
+    onChanged: (_) => setState(() {}),
+    decoration: InputDecoration(
+      hintText: single
+          ? 'Or answer in your own words'
+          : 'Or answer the unpicked questions in your own words',
+      hintStyle: TextStyle(color: Catppuccin.of(context).overlay0),
+    ),
+  );
+
+  Widget _answerButton(QuestionRequest request) {
     final text = _text.text.trim();
     final picked = _choices.where((choice) => choice.isNotEmpty).length;
     final ready = picked == _choices.length || text.isNotEmpty;
-    return [
-      for (final (index, question) in request.questions.indexed) ...[
-        if (index > 0) const SizedBox(height: 16),
-        if (question.header case final header? when header.isNotEmpty)
-          Text(
-            header.toUpperCase(),
-            style: TextStyle(
-              fontSize: 11,
-              letterSpacing: 0.8,
-              color: colors.subtext0,
-            ),
-          ),
-        Text(
-          question.question,
-          style: const TextStyle(fontWeight: FontWeight.w600),
-        ),
-        const SizedBox(height: 6),
-        for (final (option, choice) in question.options.indexed)
-          _OptionTile(
-            option: choice,
-            multi: question.multi,
-            selected: _choices[index].contains(option),
-            onTap: _enabled
-                ? () => setState(() {
-                    final selected = _choices[index];
-                    if (question.multi) {
-                      if (!selected.remove(option)) selected.add(option);
-                    } else {
-                      selected
-                        ..clear()
-                        ..add(option);
-                    }
-                  })
-                : null,
-          ),
-      ],
-      TextField(
-        controller: _text,
-        enabled: _enabled,
-        minLines: 1,
-        maxLines: 4,
-        textCapitalization: TextCapitalization.sentences,
-        onChanged: (_) => setState(() {}),
-        decoration: InputDecoration(
-          hintText: single
-              ? 'Or answer in your own words'
-              : 'Or answer the unpicked questions in your own words',
-          hintStyle: TextStyle(color: colors.overlay0),
-        ),
-      ),
-      const SizedBox(height: 12),
-      if (_sent)
-        _sentLabel()
-      else
-        FilledButton(
-          onPressed: _enabled && ready
-              ? () => _answer(
-                  (session) => session.answerQuestion(
-                    widget.agentId,
-                    request,
-                    choices: picked == 0
-                        ? null
-                        : [
-                            for (final choice in _choices)
-                              choice.toList()..sort(),
-                          ],
-                    text: picked == _choices.length ? null : text,
-                  ),
-                )
-              : null,
-          child: const Text('Answer'),
-        ),
-    ];
+    if (_sent) return _sentLabel();
+    return FilledButton(
+      onPressed: _enabled && ready
+          ? () => _answer(
+              (session) => session.answerQuestion(
+                widget.agentId,
+                request,
+                choices: picked == 0
+                    ? null
+                    : [for (final choice in _choices) choice.toList()..sort()],
+                text: picked == _choices.length ? null : text,
+              ),
+            )
+          : null,
+      child: const Text('Answer'),
+    );
   }
 
   Widget _sentLabel() {

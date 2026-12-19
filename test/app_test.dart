@@ -547,15 +547,22 @@ void main() {
     remote.zorgSide.receive(threadFrame('zorg-review', []));
     await tester.pumpAndSettle();
     expect(find.text('Mocha, explained'), findsOneWidget);
+    expect(find.text('Which parts?'), findsNothing);
+
+    await tester.tap(find.text('Mocha'));
+    await tester.pump();
+    expect(find.text('Which theme?'), findsNothing);
+    await tester.tap(find.text('Menus'));
+    await tester.tap(find.text('Tabs'));
+    await tester.pump();
+    await tester.tap(find.text('Next'));
+    await tester.pump();
+    expect(find.text('Mocha'), findsOneWidget);
+    expect(find.text('Tabs, Menus'), findsOneWidget);
     expect(
       find.text('Or answer the unpicked questions in your own words'),
       findsOneWidget,
     );
-
-    await tester.tap(find.text('Mocha'));
-    await tester.tap(find.text('Menus'));
-    await tester.tap(find.text('Tabs'));
-    await tester.pump();
     await tester.ensureVisible(find.text('Answer'));
     await tester.tap(find.text('Answer'));
     await tester.pump();
@@ -581,6 +588,8 @@ void main() {
     await remote.sendState(tester);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Latte'));
+    await tester.pump();
+    await tester.tap(find.text('Next'));
     await tester.pump();
     await tester.ensureVisible(find.text('Answer'));
     expect(
