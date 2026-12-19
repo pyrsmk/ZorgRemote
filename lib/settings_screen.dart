@@ -14,7 +14,9 @@ class SettingsScreen extends StatelessWidget {
     final session = ZorgScope.of(context);
     final colors = Catppuccin.of(context);
     return Scaffold(
-      appBar: AppBar(title: const Text('Settings')),
+      appBar: AppBar(
+        title: const ScreenTitle(LucideIcons.settings, 'Settings'),
+      ),
       body: Column(
         children: [
           const UnreachableBanner(),

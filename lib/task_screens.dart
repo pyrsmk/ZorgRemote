@@ -49,7 +49,7 @@ class TodosScreen extends StatelessWidget {
     final session = ZorgScope.of(context);
     final colors = Catppuccin.of(context);
     return Scaffold(
-      appBar: AppBar(title: const Text('Todos')),
+      appBar: AppBar(title: const ScreenTitle(LucideIcons.listTodo, 'Todos')),
       body: Column(
         children: [
           const UnreachableBanner(),

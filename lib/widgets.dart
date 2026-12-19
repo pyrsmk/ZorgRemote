@@ -41,6 +41,24 @@ class StateIcon extends StatelessWidget {
   }
 }
 
+class ScreenTitle extends StatelessWidget {
+  const ScreenTitle(this.icon, this.title, {super.key});
+
+  final IconData icon;
+  final String title;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Icon(icon, size: 20, color: Catppuccin.of(context).indigo),
+        const SizedBox(width: 10),
+        Flexible(child: Text(title, overflow: TextOverflow.ellipsis)),
+      ],
+    );
+  }
+}
+
 class UnreachableBanner extends StatelessWidget {
   const UnreachableBanner({super.key});
 

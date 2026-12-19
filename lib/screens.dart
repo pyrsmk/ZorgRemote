@@ -130,7 +130,7 @@ class AgentsScreen extends StatelessWidget {
     final session = ZorgScope.of(context);
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Agents'),
+        title: const ScreenTitle(LucideIcons.bot, 'Agents'),
         actions: [
           IconButton(
             tooltip: 'New agent',
