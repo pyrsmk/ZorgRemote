@@ -23,8 +23,6 @@ class _RequestCardState extends State<RequestCard> {
     QuestionRequest(:final questions) => [for (final _ in questions) <int>{}],
     PermissionRequest() => const [],
   };
-  bool _sending = false;
-  bool _sent = false;
   int _page = 0;
 
   @override
@@ -43,7 +41,6 @@ class _RequestCardState extends State<RequestCard> {
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
           color: switch (widget.request) {
-            _ when _sent => colors.surface0,
             QuestionRequest() => colors.indigo.withValues(alpha: 0.6),
             PermissionRequest() => colors.yellow.withValues(alpha: 0.6),
           },
@@ -58,8 +55,6 @@ class _RequestCardState extends State<RequestCard> {
       ),
     );
   }
-
-  bool get _enabled => !_sending && !_sent && ZorgScope.of(context).reachable;
 
   List<Widget> _permission(PermissionRequest request) => [
     Row(
@@ -100,16 +95,12 @@ class _RequestCardState extends State<RequestCard> {
       Padding(
         padding: const EdgeInsets.only(top: 8),
         child: (index == 0 ? FilledButton.new : OutlinedButton.new)(
-          onPressed: _enabled
-              ? () => _answer(
-                  (session) =>
-                      session.answerPermission(widget.agentId, request, index),
-                )
-              : null,
+          onPressed: () =>
+              ZorgScope.of(context)
+                  .answerPermission(widget.agentId, request, index),
           child: Text(option, textAlign: TextAlign.center),
         ),
       ),
-    if (_sent) _sentLabel(),
   ];
 
   List<Widget> _question(QuestionRequest request) {
@@ -133,7 +124,7 @@ class _RequestCardState extends State<RequestCard> {
             if (_page > 0) _back(),
             const Spacer(),
             OutlinedButton(
-              onPressed: _enabled ? () => setState(() => _page++) : null,
+              onPressed: () => setState(() => _page++),
               child: const Text('Next'),
             ),
           ],
@@ -153,7 +144,7 @@ class _RequestCardState extends State<RequestCard> {
     Widget step(int page, String label, {bool done = false}) {
       final current = page == _page;
       return InkWell(
-        onTap: _enabled ? () => setState(() => _page = page) : null,
+        onTap: () => setState(() => _page = page),
         borderRadius: BorderRadius.circular(8),
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
@@ -223,19 +214,17 @@ class _RequestCardState extends State<RequestCard> {
           option: choice,
           multi: question.multi,
           selected: _choices[index].contains(option),
-          onTap: _enabled
-              ? () => setState(() {
-                  final selected = _choices[index];
-                  if (question.multi) {
-                    if (!selected.remove(option)) selected.add(option);
-                  } else {
-                    selected
-                      ..clear()
-                      ..add(option);
-                    if (paged) _page = index + 1;
-                  }
-                })
-              : null,
+          onTap: () => setState(() {
+            final selected = _choices[index];
+            if (question.multi) {
+              if (!selected.remove(option)) selected.add(option);
+            } else {
+              selected
+                ..clear()
+                ..add(option);
+              if (paged) _page = index + 1;
+            }
+          }),
         ),
     ];
   }
@@ -264,7 +253,7 @@ class _RequestCardState extends State<RequestCard> {
   }
 
   Widget _back() => TextButton.icon(
-    onPressed: _enabled ? () => setState(() => _page--) : null,
+    onPressed: () => setState(() => _page--),
     icon: const Icon(LucideIcons.chevronLeft, size: 16),
     label: const Text('Back'),
   );
@@ -275,7 +264,6 @@ class _RequestCardState extends State<RequestCard> {
       padding: const EdgeInsets.only(top: 12),
       child: TextField(
         controller: _text,
-        enabled: _enabled,
         minLines: 1,
         maxLines: 4,
         style: style,
@@ -300,46 +288,19 @@ class _RequestCardState extends State<RequestCard> {
     final text = _text.text.trim();
     final picked = _choices.where((choice) => choice.isNotEmpty).length;
     final ready = picked == _choices.length || text.isNotEmpty;
-    if (_sent) return _sentLabel();
     return FilledButton(
-      onPressed: _enabled && ready
-          ? () => _answer(
-              (session) => session.answerQuestion(
-                widget.agentId,
-                request,
-                choices: picked == 0
-                    ? null
-                    : [for (final choice in _choices) choice.toList()..sort()],
-                text: picked == _choices.length ? null : text,
-              ),
+      onPressed: ready
+          ? () => ZorgScope.of(context).answerQuestion(
+              widget.agentId,
+              request,
+              choices: picked == 0
+                  ? null
+                  : [for (final choice in _choices) choice.toList()..sort()],
+              text: picked == _choices.length ? null : text,
             )
           : null,
       child: const Text('Answer'),
     );
-  }
-
-  Widget _sentLabel() {
-    final colors = Catppuccin.of(context);
-    return Padding(
-      padding: const EdgeInsets.only(top: 10),
-      child: Row(
-        children: [
-          Icon(LucideIcons.check, size: 16, color: colors.subtext0),
-          const SizedBox(width: 6),
-          Text('Answer sent', style: TextStyle(color: colors.subtext0)),
-        ],
-      ),
-    );
-  }
-
-  Future<void> _answer(Future<bool> Function(ZorgSession session) send) async {
-    setState(() => _sending = true);
-    final sent = await send(ZorgScope.of(context));
-    if (!mounted) return;
-    setState(() {
-      _sending = false;
-      _sent = sent;
-    });
   }
 }
 

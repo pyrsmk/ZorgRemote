@@ -1,6 +1,9 @@
 import 'dart:math';
 
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
+
+import 'theme.dart';
 
 const _glow = Color(0xff4b5cff);
 const _tube = Color(0xff8197ff);
@@ -175,4 +178,47 @@ class _DotPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_DotPainter old) => old.core != core;
+}
+
+class WaitingSpinner extends StatefulWidget {
+  const WaitingSpinner({super.key, this.size = 20});
+
+  final double size;
+
+  @override
+  State<WaitingSpinner> createState() => _WaitingSpinnerState();
+}
+
+class _WaitingSpinnerState extends State<WaitingSpinner>
+    with SingleTickerProviderStateMixin {
+  late final _turn = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1200),
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _turn.stop();
+    } else if (!_turn.isAnimating) {
+      _turn.repeat();
+    }
+  }
+
+  @override
+  void dispose() {
+    _turn.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => RotationTransition(
+    turns: _turn,
+    child: Icon(
+      LucideIcons.loaderCircle,
+      size: widget.size,
+      color: Catppuccin.of(context).overlay1,
+    ),
+  );
 }

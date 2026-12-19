@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'calls_view.dart';
 import 'model.dart';
 import 'session.dart';
 import 'theme.dart';
@@ -36,7 +37,10 @@ class _UsageScreenState extends State<UsageScreen> {
     final now = DateTime.now();
     final colors = Catppuccin.of(context);
     return Scaffold(
-      appBar: AppBar(title: const ScreenTitle(LucideIcons.gauge, 'Usage')),
+      appBar: AppBar(
+        title: const ScreenTitle(LucideIcons.gauge, 'Usage'),
+        actions: const [CallsIndicator()],
+      ),
       body: Column(
         children: [
           const UnreachableBanner(),

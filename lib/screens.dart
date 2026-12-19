@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'agent_list.dart';
 import 'agent_screen.dart';
+import 'calls_view.dart';
 import 'pairing_screen.dart';
 import 'session.dart';
 import 'settings_screen.dart';
@@ -128,10 +129,11 @@ class AgentsScreen extends StatelessWidget {
           IconButton(
             tooltip: 'New agent',
             icon: const Icon(LucideIcons.plus),
-            onPressed: session.reachable && session.catalog.isNotEmpty
+            onPressed: session.catalog.isNotEmpty
                 ? () => startAgent(context)
                 : null,
           ),
+          const CallsIndicator(),
         ],
       ),
       body: Column(
@@ -155,8 +157,7 @@ Future<void> startAgent(BuildContext context) async {
     builder: (_) => const _WorkspacePicker(),
   );
   if (workspaceId == null) return;
-  final agentId = await session.startAgent(workspaceId);
-  if (agentId == null) return;
+  final agentId = session.startAgent(workspaceId);
   navigator.push(
     MaterialPageRoute<void>(builder: (_) => AgentScreen(agentId: agentId)),
   );

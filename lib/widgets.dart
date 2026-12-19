@@ -26,6 +26,12 @@ class StateIcon extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Catppuccin.of(context);
     final color = colors.stateColor(agent);
+    if (agent.pending) {
+      return Tooltip(
+        message: 'Waiting for Zorg',
+        child: WaitingSpinner(size: size),
+      );
+    }
     if (agent.state == AgentState.working) return ZorgSpinner(size: size);
     return Icon(
       switch (agent) {
@@ -223,7 +229,6 @@ class MoreMenu extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Catppuccin.of(context);
     return PopupMenuButton<String>(
-      enabled: ZorgScope.of(context).reachable,
       tooltip: 'More',
       icon: const Icon(LucideIcons.ellipsisVertical),
       onSelected: (label) => actions[label]!.run(),
@@ -251,7 +256,6 @@ void showActions(
   required String title,
   required Map<String, SheetAction> actions,
 }) {
-  if (!ZorgScope.read(context).reachable) return;
   final colors = Catppuccin.of(context);
   showModalBottomSheet<void>(
     context: context,

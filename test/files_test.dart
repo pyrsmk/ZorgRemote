@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:zorg_remote/calls.dart';
 import 'package:zorg_remote/files.dart';
 import 'package:zorg_remote/model.dart';
 import 'package:zorg_remote/protocol.dart';
@@ -180,8 +181,7 @@ void main() {
     }
 
     test('goes in chunks continuing one upload, then is discarded', () async {
-      final progress = <double>[];
-      final path = files.upload(shot, onProgress: progress.add);
+      final reply = files.upload(shot, call: 'c1');
       final received = <int>[];
       for (var index = 0; index < 3; index++) {
         final command = await nextUpload(index + 1);
@@ -189,6 +189,7 @@ void main() {
           (command['command'], command['name'], command['upload']),
           ('upload_file', 'shot one.png', index == 0 ? null : 'u1'),
         );
+        expect(zorg.last.calls[index], 'c1/$index');
         received.addAll(base64Decode(command['data'] as String));
         zorg.last.answer(
           command,
@@ -196,23 +197,35 @@ void main() {
         );
       }
 
-      expect(await path, '/zorg/tmp/u1/shot_one.png');
+      final answered = await reply as Answered;
+      expect(answered.result['path'], '/zorg/tmp/u1/shot_one.png');
       expect(received, local.readAsBytesSync());
-      expect(progress.last, 1);
 
       await files.discard(shot);
       expect(local.parent.existsSync(), isFalse);
     });
 
     test('stops at the first chunk Zorg refuses', () async {
-      final path = files.upload(shot);
+      final reply = files.upload(shot, call: 'c1');
       zorg.last.answer(
         await nextUpload(1),
         error: 'This file is too large to send to Zorg.',
       );
-      expect(await path, isNull);
+      expect(
+        (await reply as Refused).error,
+        'This file is too large to send to Zorg.',
+      );
       await Future<void>.delayed(const Duration(milliseconds: 10));
       expect(zorg.last.commands, hasLength(1));
+    });
+
+    test('is refused once the file is gone from the phone', () async {
+      local.parent.deleteSync(recursive: true);
+      final reply = await files.upload(shot, call: 'c1');
+      expect(
+        (reply as Refused).error,
+        'shot one.png is no longer on the phone.',
+      );
     });
   });
 }

@@ -31,11 +31,11 @@ void main() {
     expect(Pairing.fromQrCode('{"host":"100.64.0.1","port":"7676"}'), isNull);
   });
 
-  test('the hello and commands follow version 4 of the protocol', () {
+  test('the hello and commands follow version 6 of the protocol', () {
     expect(helloFrame('abc', ['zorg']), {
       'type': 'hello',
       'token': 'abc',
-      'version': 5,
+      'version': 6,
       'open': ['zorg'],
     });
     expect(

@@ -28,10 +28,20 @@ class FakeConnection implements ZorgConnection {
 
   void drop() => unawaited(_incoming.close());
 
-  List<Frame> get commands =>
-      sent.where((frame) => frame['type'] == 'command').toList();
+  List<Frame> get commands => [
+    for (final frame in sent)
+      if (frame['type'] == 'command') {...frame}..remove('call'),
+  ];
+
+  List<String?> get calls => [
+    for (final frame in sent)
+      if (frame['type'] == 'command') frame['call'] as String?,
+  ];
 
   Frame get lastCommand => commands.last;
+
+  Frame lastOf(String command) =>
+      commands.lastWhere((frame) => frame['command'] == command);
 
   void answer(Frame command, {String? error, Frame extra = const {}}) =>
       receive({

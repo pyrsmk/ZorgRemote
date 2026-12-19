@@ -6,7 +6,6 @@ import 'session.dart';
 import 'theme.dart';
 
 void showEffort(BuildContext context, String agentId) {
-  if (!ZorgScope.read(context).reachable) return;
   showModalBottomSheet<void>(
     context: context,
     useRootNavigator: true,
@@ -75,10 +74,18 @@ class EffortSheet extends StatelessWidget {
         ),
       ),
     );
-    if (!agent.ultracode) return content;
     return Stack(
       children: [
-        const Positioned.fill(child: RepaintBoundary(child: Rainbow())),
+        Positioned.fill(
+          child: AnimatedSwitcher(
+            duration: const Duration(milliseconds: 400),
+            layoutBuilder: (current, previous) =>
+                Stack(fit: StackFit.expand, children: [...previous, ?current]),
+            child: agent.ultracode
+                ? const RepaintBoundary(child: Rainbow())
+                : const SizedBox.expand(),
+          ),
+        ),
         RepaintBoundary(child: content),
       ],
     );
@@ -147,20 +154,15 @@ class _RainbowState extends State<Rainbow> with SingleTickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Catppuccin.of(context);
-    final background = Theme.of(context).bottomSheetTheme.backgroundColor!;
-    final hues = [
-      colors.red,
-      colors.peach,
-      colors.yellow,
-      colors.green,
-      colors.blue,
-      colors.mauve,
-      colors.red,
-    ];
+    final dark = Theme.of(context).brightness == Brightness.dark;
     final tints = [
-      for (final hue in hues)
-        Color.alphaBlend(hue.withValues(alpha: 0.3), background),
+      for (final hue in const [0.0, 30, 55, 130, 200, 265, 320, 360])
+        HSVColor.fromAHSV(
+          1,
+          hue.toDouble(),
+          dark ? 0.85 : 0.6,
+          dark ? 0.6 : 1,
+        ).toColor(),
     ];
     return AnimatedBuilder(
       animation: _shift,

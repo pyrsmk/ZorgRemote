@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'calls_view.dart';
 import 'files.dart';
 import 'model.dart';
 import 'theme.dart';
@@ -212,6 +213,7 @@ class _ImageViewerScreenState extends State<ImageViewerScreen> {
         backgroundColor: Colors.black,
         foregroundColor: Colors.white,
         title: Text(widget.file.name, overflow: TextOverflow.ellipsis),
+        actions: const [CallsIndicator()],
       ),
       body: FutureBuilder<File>(
         future: _local,

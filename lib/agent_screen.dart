@@ -2,6 +2,7 @@ import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'calls_view.dart';
 import 'effort_sheet.dart';
 import 'file_views.dart';
 import 'files.dart';
@@ -33,7 +34,6 @@ class _AgentScreenState extends State<AgentScreen> {
   late final ZorgSession _session = ZorgScope.read(context);
   late final RemoteFiles _files;
   late final List<LocalFile> _attachments = [...widget.attachments];
-  double? _sending;
 
   @override
   void initState() {
@@ -61,7 +61,7 @@ class _AgentScreenState extends State<AgentScreen> {
     final agent = session.agent(widget.agentId);
     if (agent == null) {
       return Scaffold(
-        appBar: AppBar(),
+        appBar: AppBar(actions: const [CallsIndicator()]),
         body: const Center(child: Text('This agent is closed.')),
       );
     }
@@ -74,6 +74,7 @@ class _AgentScreenState extends State<AgentScreen> {
     final thread = session.thread(agent.id);
     final request = agent.request;
     final entries = thread?.entries ?? const <ThreadEntry>[];
+    final outgoing = session.outgoing(agent.id);
     return Scaffold(
       appBar: AppBar(
         titleSpacing: 0,
@@ -131,13 +132,14 @@ class _AgentScreenState extends State<AgentScreen> {
               ),
             },
           ),
+          const CallsIndicator(),
         ],
       ),
       body: Column(
         children: [
           const UnreachableBanner(),
           Expanded(
-            child: thread == null || !thread.received
+            child: (thread == null || !thread.received) && outgoing.isEmpty
                 ? Center(
                     child: Text(
                       session.reachable ? 'Loading the conversation…' : '',
@@ -149,7 +151,7 @@ class _AgentScreenState extends State<AgentScreen> {
                     reverse: true,
                     padding: const EdgeInsets.all(16),
                     children: [
-                      for (final message in session.outgoing(agent.id).reversed)
+                      for (final message in outgoing.reversed)
                         Padding(
                           padding: const EdgeInsets.only(bottom: 12),
                           child: Opacity(
@@ -179,7 +181,7 @@ class _AgentScreenState extends State<AgentScreen> {
                             key: ValueKey(group.first.id),
                           ),
                         ),
-                      if (thread.truncated)
+                      if (thread?.truncated ?? false)
                         Padding(
                           padding: const EdgeInsets.only(bottom: 16),
                           child: Center(
@@ -204,7 +206,6 @@ class _AgentScreenState extends State<AgentScreen> {
   Widget _composer(Agent agent) {
     final session = ZorgScope.of(context);
     final colors = Catppuccin.of(context);
-    final sending = _sending;
     final lit = _focus.hasFocus;
     return SafeArea(
       top: false,
@@ -230,8 +231,6 @@ class _AgentScreenState extends State<AgentScreen> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (sending != null)
-                  LinearProgressIndicator(value: sending, minHeight: 2),
                 if (_attachments.isNotEmpty)
                   Padding(
                     padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
@@ -248,9 +247,7 @@ class _AgentScreenState extends State<AgentScreen> {
                               size: 16,
                             ),
                             label: Text(file.name),
-                            onDeleted: sending == null
-                                ? () => _detach(file)
-                                : null,
+                            onDeleted: () => _detach(file),
                           ),
                       ],
                     ),
@@ -258,7 +255,6 @@ class _AgentScreenState extends State<AgentScreen> {
                 TextField(
                   controller: _message,
                   focusNode: _focus,
-                  enabled: session.reachable && sending == null,
                   minLines: 1,
                   maxLines: 6,
                   textCapitalization: TextCapitalization.sentences,
@@ -284,9 +280,7 @@ class _AgentScreenState extends State<AgentScreen> {
                           foregroundColor: colors.subtext0,
                         ),
                         icon: const Icon(LucideIcons.plus, size: 18),
-                        onPressed: session.reachable && sending == null
-                            ? _attach
-                            : null,
+                        onPressed: _attach,
                       ),
                       const Spacer(),
                       ListenableBuilder(
@@ -300,20 +294,14 @@ class _AgentScreenState extends State<AgentScreen> {
                               tooltip: 'Stop',
                               visualDensity: VisualDensity.compact,
                               icon: const Icon(LucideIcons.square, size: 16),
-                              onPressed: session.reachable
-                                  ? () => session.stop(agent.id)
-                                  : null,
+                              onPressed: () => session.stop(agent.id),
                             );
                           }
                           return IconButton.filled(
                             tooltip: 'Send',
                             visualDensity: VisualDensity.compact,
                             icon: const Icon(LucideIcons.arrowUp, size: 18),
-                            onPressed:
-                                session.reachable &&
-                                    agent.acceptsMessages &&
-                                    sending == null &&
-                                    written
+                            onPressed: agent.acceptsMessages && written
                                 ? () => _send(agent)
                                 : null,
                           );
@@ -364,34 +352,8 @@ class _AgentScreenState extends State<AgentScreen> {
     _files.discard(file);
   }
 
-  Future<void> _send(Agent agent) async {
-    final attachments = [..._attachments];
-    final paths = <String>[];
-    if (attachments.isNotEmpty) setState(() => _sending = 0);
-    for (final (index, file) in attachments.indexed) {
-      final path = await _files.upload(
-        file,
-        onProgress: (progress) {
-          if (mounted) {
-            setState(() => _sending = (index + progress) / attachments.length);
-          }
-        },
-      );
-      if (path == null) {
-        if (mounted) setState(() => _sending = null);
-        return;
-      }
-      paths.add(path);
-    }
-    if (!mounted) return;
-    final message = _message.text.trim();
-    _session.send(
-      agent.id,
-      [
-        if (message.isNotEmpty) message,
-        if (paths.isNotEmpty) paths.join('\n'),
-      ].join('\n\n'),
-    );
+  void _send(Agent agent) {
+    _session.send(agent.id, _message.text, files: [..._attachments]);
     _message.clear();
     if (_scroll.hasClients) {
       _scroll.animateTo(
@@ -400,13 +362,7 @@ class _AgentScreenState extends State<AgentScreen> {
         curve: Curves.easeOut,
       );
     }
-    setState(() {
-      _attachments.clear();
-      _sending = null;
-    });
-    for (final file in attachments) {
-      _files.discard(file);
-    }
+    setState(_attachments.clear);
   }
 }
 

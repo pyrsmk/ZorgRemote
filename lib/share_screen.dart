@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'agent_list.dart';
 import 'agent_screen.dart';
+import 'calls_view.dart';
 import 'files.dart';
 import 'session.dart';
 import 'widgets.dart';
@@ -16,7 +17,10 @@ class ShareScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final session = ZorgScope.of(context);
     return Scaffold(
-      appBar: AppBar(title: const Text('Send to an agent')),
+      appBar: AppBar(
+        title: const Text('Send to an agent'),
+        actions: const [CallsIndicator()],
+      ),
       body: Column(
         children: [
           const UnreachableBanner(),

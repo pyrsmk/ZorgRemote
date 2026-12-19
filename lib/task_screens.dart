@@ -1,6 +1,7 @@
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'calls_view.dart';
 import 'model.dart';
 import 'session.dart';
 import 'theme.dart';
@@ -11,8 +12,7 @@ Future<void> createTaskList(BuildContext context, String workspaceId) async {
   final navigator = Navigator.of(context, rootNavigator: true);
   final name = await askName(context, title: 'New task list', action: 'Create');
   if (name == null) return;
-  final list = await session.createTaskList(workspaceId, name);
-  if (list == null) return;
+  final list = session.createTaskList(workspaceId, name);
   navigator.push(
     MaterialPageRoute<void>(builder: (_) => TaskListScreen.of(list)),
   );
@@ -49,7 +49,10 @@ class TodosScreen extends StatelessWidget {
     final session = ZorgScope.of(context);
     final colors = Catppuccin.of(context);
     return Scaffold(
-      appBar: AppBar(title: const ScreenTitle(LucideIcons.listTodo, 'Todos')),
+      appBar: AppBar(
+        title: const ScreenTitle(LucideIcons.listTodo, 'Todos'),
+        actions: const [CallsIndicator()],
+      ),
       body: Column(
         children: [
           const UnreachableBanner(),
@@ -133,9 +136,7 @@ class _WorkspaceHeader extends StatelessWidget {
               visualDensity: VisualDensity.compact,
               icon: const Icon(LucideIcons.plus, size: 20),
               color: colors.overlay1,
-              onPressed: session.reachable
-                  ? () => createTaskList(context, workspace.id)
-                  : null,
+              onPressed: () => createTaskList(context, workspace.id),
             ),
           ],
         ),
@@ -235,7 +236,7 @@ class _TaskListScreenState extends State<TaskListScreen> {
     final list = session.taskList(widget.workspaceId, widget.listId);
     if (list == null) {
       return Scaffold(
-        appBar: AppBar(),
+        appBar: AppBar(actions: const [CallsIndicator()]),
         body: const Center(child: Text('This task list is deleted.')),
       );
     }
@@ -245,7 +246,7 @@ class _TaskListScreenState extends State<TaskListScreen> {
       appBar: AppBar(
         titleSpacing: 0,
         title: InkWell(
-          onTap: session.reachable ? () => renameTaskList(context, list) : null,
+          onTap: () => renameTaskList(context, list),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -279,6 +280,7 @@ class _TaskListScreenState extends State<TaskListScreen> {
               ),
             },
           ),
+          const CallsIndicator(),
         ],
       ),
       body: Column(
@@ -312,7 +314,6 @@ class _TaskListScreenState extends State<TaskListScreen> {
   }
 
   Widget _composer(TaskList list) {
-    final session = ZorgScope.of(context);
     final colors = Catppuccin.of(context);
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -329,7 +330,6 @@ class _TaskListScreenState extends State<TaskListScreen> {
               Expanded(
                 child: TextField(
                   controller: _newTask,
-                  enabled: session.reachable,
                   minLines: 1,
                   maxLines: 5,
                   keyboardType: TextInputType.text,
@@ -345,8 +345,7 @@ class _TaskListScreenState extends State<TaskListScreen> {
                 builder: (context, _) => IconButton.filled(
                   tooltip: 'Add',
                   icon: const Icon(LucideIcons.plus),
-                  onPressed:
-                      session.reachable && _newTask.text.trim().isNotEmpty
+                  onPressed: _newTask.text.trim().isNotEmpty
                       ? () => _add(list)
                       : null,
                 ),
@@ -383,9 +382,7 @@ class _TaskTile extends StatelessWidget {
       horizontalTitleGap: 4,
       leading: Checkbox(
         value: task.done,
-        onChanged: session.reachable
-            ? (done) => session.setTaskDone(list, task, done!)
-            : null,
+        onChanged: (done) => session.setTaskDone(list, task, done!),
       ),
       title: Text(
         task.text,
@@ -409,7 +406,7 @@ class _TaskTile extends StatelessWidget {
                 color: colors.subtext0,
               ),
             ),
-      onTap: session.reachable ? () => _edit(context) : null,
+      onTap: () => _edit(context),
       onLongPress: () => showActions(
         context,
         title: task.text,

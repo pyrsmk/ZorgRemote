@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'dart:async';
 
 import 'agent_screen.dart';
+import 'calls.dart';
 import 'connection.dart';
 import 'files.dart';
 import 'notifications.dart';
@@ -22,15 +23,12 @@ Future<void> main() async {
     pairing: await loadPairing(),
     openWorkspaces: await loadOpenWorkspaces(),
     agentCommand: await loadAgentCommand(),
+    queued: await loadCalls(),
     push: await FirebasePush.start(notifier),
   );
-  runApp(
-    ZorgRemoteApp(
-      session: session,
-      notifier: notifier,
-      files: await RemoteFiles.create(session),
-    ),
-  );
+  final files = await RemoteFiles.create(session);
+  session.uploader = files;
+  runApp(ZorgRemoteApp(session: session, notifier: notifier, files: files));
 }
 
 class ZorgRemoteApp extends StatefulWidget {

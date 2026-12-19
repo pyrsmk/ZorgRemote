@@ -56,6 +56,13 @@ class TaskList {
 
   Iterable<Task> get open => tasks.where((task) => !task.done);
 
+  TaskList copyWith({String? name, List<Task>? tasks}) => TaskList(
+    id: id,
+    workspaceId: workspaceId,
+    name: name ?? this.name,
+    tasks: tasks ?? [...this.tasks],
+  );
+
   Iterable<Task> get done => tasks.where((task) => task.done);
 }
 
@@ -66,6 +73,13 @@ class Task {
   final String text;
   final bool done;
   final String? reference;
+
+  Task copyWith({int? id, String? text, bool? done}) => Task(
+    text ?? this.text,
+    id: id ?? this.id,
+    done: done ?? this.done,
+    reference: reference,
+  );
 }
 
 class Agent {
@@ -82,6 +96,7 @@ class Agent {
     this.model,
     this.effort,
     this.ultracode = false,
+    this.pending = false,
   }) : label = label ?? name;
 
   final String id;
@@ -96,6 +111,30 @@ class Agent {
   final String? model;
   final String? effort;
   final bool ultracode;
+  final bool pending;
+
+  Agent copyWith({
+    AgentState? state,
+    bool? unread,
+    bool withoutRequest = false,
+    String? effort,
+    bool? ultracode,
+    bool? pending,
+  }) => Agent(
+    id: id,
+    workspaceId: workspaceId,
+    name: name,
+    label: label,
+    state: state ?? this.state,
+    unread: unread ?? this.unread,
+    error: error,
+    request: withoutRequest ? null : request,
+    last: last,
+    model: model,
+    effort: effort ?? this.effort,
+    ultracode: ultracode ?? this.ultracode,
+    pending: pending ?? this.pending,
+  );
 
   String get modelLine => [model, effort].nonNulls.join(' · ');
 
@@ -227,10 +266,11 @@ class RemoteFile {
 }
 
 class OutgoingMessage {
-  OutgoingMessage(this.text, this.before);
+  OutgoingMessage(this.text, this.before, {this.call});
 
-  final String text;
+  String text;
   final Set<String>? before;
+  final String? call;
 
   bool predates(ThreadEntry entry) => before?.contains(entry.id) ?? false;
 }
@@ -239,7 +279,7 @@ class Outbox {
   final List<OutgoingMessage> messages = [];
   final Set<String> _handled = {};
 
-  OutgoingMessage add(String text, AgentThread? thread) {
+  OutgoingMessage add(String text, AgentThread? thread, {String? call}) {
     final message = OutgoingMessage(
       text.trim(),
       thread != null && thread.received
@@ -248,6 +288,7 @@ class Outbox {
                 if (entry.role == EntryRole.user) entry.id,
             }
           : null,
+      call: call,
     );
     messages.add(message);
     return message;

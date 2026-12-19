@@ -1,6 +1,7 @@
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'calls_view.dart';
 import 'session.dart';
 import 'theme.dart';
 import 'widgets.dart';
@@ -14,6 +15,7 @@ class SettingsScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(
         title: const ScreenTitle(LucideIcons.settings, 'Settings'),
+        actions: const [CallsIndicator()],
       ),
       body: Column(
         children: [

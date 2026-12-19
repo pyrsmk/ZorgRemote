@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:path_provider/path_provider.dart';
 
+import 'calls.dart';
 import 'model.dart';
 import 'session.dart';
 
@@ -103,7 +104,7 @@ class AndroidFilePlatform implements FilePlatform {
 
 enum FileOutcome { installing, needsInstallPermission, opened, saved }
 
-class RemoteFiles {
+class RemoteFiles implements Uploader {
   RemoteFiles({
     required this.session,
     required this.directory,
@@ -180,35 +181,38 @@ class RemoteFiles {
     return part.rename(target.path);
   }
 
-  Future<String?> upload(
-    LocalFile file, {
-    ValueChanged<double>? onProgress,
-  }) async {
+  @override
+  Future<CallReply> upload(LocalFile file, {required String call}) async {
     final local = File(file.path);
+    if (!await local.exists()) {
+      return Refused('${file.name} is no longer on the phone.');
+    }
     final size = await local.length();
     final reader = await local.open();
     try {
       String? upload;
-      String? path;
+      CallReply reply;
       var sent = 0;
+      var index = 0;
       do {
         final chunk = await reader.read(uploadChunkSize);
-        final received = await session.uploadChunk(
+        reply = await session.uploadChunk(
           file.name,
           chunk,
           upload: upload,
+          call: '$call/${index++}',
         );
-        if (received == null) return null;
-        (upload: upload, path: path) = received;
+        if (reply is! Answered) return reply;
+        upload = reply.result['upload'] as String;
         sent += chunk.length;
-        onProgress?.call(size == 0 ? 1 : sent / size);
       } while (sent < size);
-      return path;
+      return reply;
     } finally {
       await reader.close();
     }
   }
 
+  @override
   Future<void> discard(LocalFile file) async {
     final folder = File(file.path).parent;
     if (await folder.exists()) await folder.delete(recursive: true);

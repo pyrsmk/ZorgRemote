@@ -16,8 +16,10 @@ your private [Tailscale](https://tailscale.com) network.
   model and effort show under its name, once its status line gave them to Zorg.
 - Answer an agent from the phone: allow or deny a permission, pick the answers to its questions, one page each, or
   reply in your own words. Write to it, even while it works, stop, compact or clear it, set its effort or turn its
-  ultracode on and off. What you send
-  shows at once, greyed until the agent takes it.
+  ultracode on and off. What you send shows at once, greyed until the agent takes it.
+- Nothing waits for Zorg: every action shows at once and waits in a queue kept on the phone until Zorg takes it, even
+  through a lost connection or the app being closed. The top right corner of every screen shows the connection to
+  Zorg and how many actions wait, which it lists when tapped; an agent with actions waiting shows a loader.
 - Files the agent names in its answers or sends you open on the phone, never those it only reads or edits: images in
   a zoomable viewer, APKs straight into Android's installer (Android asks once to allow installs from Zorg Remote),
   other files saved to Downloads and opened in a matching app.

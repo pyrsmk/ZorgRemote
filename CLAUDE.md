@@ -10,11 +10,23 @@ Everything in the repository (code, UI strings, README, docs, commit messages) i
 - The protocol is shared with Zorg, which serves it: a WebSocket on the Mac's Tailscale address, JSON frames, versioned
   by `protocolVersion`. Its frames and their parsing live in `protocol.dart`, the WebSocket and the stored pairing in
   `connection.dart`. A change of the protocol is made on both sides at once.
-- The screens only go through `ZorgSession`: it applies each `state` frame Zorg pushes as the whole model, and every
-  action is a command Zorg answers. The model changes only through Zorg's next `state`, never optimistically. The one
-  exception is a sent message: it waits greyed in the agent's `Outbox`, apart from its thread, until a user entry of
-  the thread takes it (the same text, or else the first one the message did not predate, since Claude Code may rewrite
-  what it receives), or the `send` command fails.
+- The screens only go through `ZorgSession`: it applies each `state` frame Zorg pushes as the base of the model, and
+  every action the user takes is a call of its `CallQueue` (`calls.dart`), never a direct command. The screen shows the
+  change at once: the model is Zorg's state with the change of each call still in the queue laid over it
+  (`ZorgSession._rebuild`, by command). Nothing ever waits for Zorg on screen.
+- The queue sends its calls one at a time, in order, while connected, and keeps them on the phone (`saveCalls`) so they
+  survive a lost connection and the app being killed. Each call has an id of its own, sent as `call` with every try:
+  Zorg answers a call it already ran without running it twice. Only a lost connection tries a call again; one Zorg
+  refuses leaves the queue, its change undone and its error shown. An answered call stays laid over the state until the
+  state shows its change (`ZorgSession._confirmed`), or `confirmationGrace` after its answer.
+- What a call creates (an agent, a task list, a task) has a local id until Zorg answers its own (`local:` agent ids,
+  negative list and task ids): the calls after it are given the real one, and screens opened on the local id keep
+  finding it.
+- A sent message waits greyed in the agent's `Outbox`, apart from its thread, until a user entry of the thread takes it
+  (the same text, or else the first one the message did not predate, since Claude Code may rewrite what it receives),
+  or Zorg refuses its call.
+- Every title bar ends with `CallsIndicator`: the connection and the number of calls waiting, which it lists. An agent
+  with a call waiting shows `WaitingSpinner` in place of its state.
 - An agent's thread comes from Zorg, which reads Claude Code's transcript: the open agent screen watches its agent
   (`watch_agent`, again after a reconnection) and `ZorgSession` keeps only that one thread, reset or extended by
   `thread` frames. The phone never adds to it. A pending permission or question is the agent's `request` in the state,
@@ -24,9 +36,9 @@ Everything in the repository (code, UI strings, README, docs, commit messages) i
   `MainActivity` (installer, Downloads, chooser, pickers, files shared to the app) with its `FileProvider`. Keep
   platform code behind that interface.
 - Files go to an agent the other way: `MainActivity` copies what is picked or shared into the cache's `outgoing`
-  folder, `RemoteFiles.upload` sends each in `upload_file` commands (the first starts an upload, the next ones name
-  it), and the message sent to the agent ends with the paths Zorg answers. The copies are deleted once sent or
-  dropped.
+  folder; the `send` call uploads each with `RemoteFiles.upload` in `upload_file` commands (the first starts an upload,
+  the next ones name it), each chunk a call of its own, and the message sent to the agent ends with the paths Zorg
+  answers. The copies are deleted once the message is sent or refused.
 - The phone keeps its own list of open workspaces (`connection.dart`, sent in `hello` and with `set_open`); Zorg serves
   its `catalog` of every workspace and the state of the open ones, whether loaded in its windows or not. Closing a
   workspace on the phone only removes it from that list. The agent command of the settings is also stored on the phone.
