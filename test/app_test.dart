@@ -366,6 +366,27 @@ void main() {
     expect(find.text('xhigh'), findsNothing);
   });
 
+  testWidgets('the effort sheet marks the current level', (tester) async {
+    await launch(tester);
+    await tester.tap(agentTile('zorg-review'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('More'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Effort'));
+    await tester.pumpAndSettle();
+    expect(
+      find.widgetWithIcon(ListTile, LucideIcons.circleCheck),
+      findsOneWidget,
+    );
+    expect(
+      find.ancestor(
+        of: find.byIcon(LucideIcons.circleCheck),
+        matching: find.widgetWithText(ListTile, 'high'),
+      ),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('the title of an agent shows its state icon', (tester) async {
     await launch(tester);
     await tester.tap(agentTile('zorg-watch'));

@@ -2,6 +2,7 @@ import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'effort_sheet.dart';
 import 'file_views.dart';
 import 'files.dart';
 import 'model.dart';
@@ -119,17 +120,7 @@ class _AgentScreenState extends State<AgentScreen> {
               ),
               'Effort': (
                 icon: LucideIcons.brain,
-                run: () => showActions(
-                  context,
-                  title: 'Effort',
-                  actions: {
-                    for (final level in effortLevels)
-                      level: (
-                        icon: LucideIcons.circle,
-                        run: () => session.setEffort(agent.id, level),
-                      ),
-                  },
-                ),
+                run: () => showEffort(context, agent.id),
               ),
               'Close': (
                 icon: LucideIcons.x,
