@@ -152,24 +152,21 @@ class _TaskListTile extends StatelessWidget {
       minLeadingWidth: 20,
       horizontalTitleGap: 14,
       title: Text(list.name, overflow: TextOverflow.ellipsis),
-      subtitle: Text('$open open · ${list.done.length} done'),
-      trailing: open == 0
-          ? null
-          : Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-              decoration: BoxDecoration(
-                color: colors.surface0,
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Text(
-                '$open',
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: colors.text,
-                ),
-              ),
-            ),
+      trailing: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+        decoration: BoxDecoration(
+          color: colors.surface0,
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: Text(
+          '$open',
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+            color: open == 0 ? colors.overlay1 : colors.text,
+          ),
+        ),
+      ),
       onTap: () => Navigator.of(
         context,
         rootNavigator: true,

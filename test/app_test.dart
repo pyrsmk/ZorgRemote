@@ -871,7 +871,13 @@ void main() {
   ) async {
     final remote = await launch(tester);
     await openTodos(tester);
-    expect(find.text('1 open · 1 done'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.widgetWithText(ListTile, 'Launch'),
+        matching: find.text('1'),
+      ),
+      findsOneWidget,
+    );
     await tester.tap(find.text('Launch'));
     await tester.pumpAndSettle();
 
