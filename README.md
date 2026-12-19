@@ -16,8 +16,9 @@ your private [Tailscale](https://tailscale.com) network.
 - Answer an agent from the phone: allow or deny a permission, pick the answers to its questions, one page each, or
   reply in your own words. Write to it, even while it works, stop, compact or clear it. What you send shows at once,
   greyed until the agent takes it.
-- Files the agent mentions open on the phone: images in a zoomable viewer, APKs straight into Android's installer
-  (Android asks once to allow installs from Zorg Remote), other files saved to Downloads and opened in a matching app.
+- Files the agent names in its answers or sends you open on the phone, never those it only reads or edits: images in
+  a zoomable viewer, APKs straight into Android's installer (Android asks once to allow installs from Zorg Remote),
+  other files saved to Downloads and opened in a matching app.
 - Send files to an agent: attach photos or any file to a message, or share them to Zorg Remote from another app and
   pick the agent. They land on the Mac and the message gives the agent their paths.
 - The usage of your Claude plan, over the current five hours and the current week, with when each resets. Zorg
