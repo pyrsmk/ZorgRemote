@@ -1,18 +1,8 @@
 import 'model.dart';
 
-int attentionGroup(Agent agent) {
-  if (agent.isWaiting) return 0;
-  if (agent.isFinishedUnread) return 1;
-  if (agent.state == AgentState.working) return 2;
-  if (agent.isAsleep) return 4;
-  return 3;
-}
-
-List<Agent> byAttention(Iterable<Agent> agents) {
+List<Agent> alphabetically(Iterable<Agent> agents) {
   final ranked = agents.indexed.toList()
     ..sort((a, b) {
-      final group = attentionGroup(a.$2).compareTo(attentionGroup(b.$2));
-      if (group != 0) return group;
       final label = a.$2.label.toLowerCase().compareTo(
         b.$2.label.toLowerCase(),
       );

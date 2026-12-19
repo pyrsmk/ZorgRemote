@@ -6,7 +6,7 @@ your private [Tailscale](https://tailscale.com) network.
 
 ## Features
 
-- Every agent of your open workspaces at a glance, the ones waiting for you first, each named after its workspace
+- Every agent of your open workspaces at a glance, in the alphabetical order of their workspace, each named after it
   and told apart by what it last said. An asleep workspace wakes when you act on it.
 - Start an agent in any workspace of Zorg, whether it is shown on the Mac or not: the workspace opens on the phone
   with it. Close agents, and close workspaces from the phone without touching Zorg.

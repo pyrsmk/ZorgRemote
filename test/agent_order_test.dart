@@ -10,7 +10,7 @@ Agent agent(
     Agent(id: name, workspaceId: 'w', name: name, state: state, unread: unread);
 
 void main() {
-  test('agents come by attention group, then by name within a group', () {
+  test('agents come in the alphabetical order of their label, whatever their state', () {
     final agents = [
       agent('idle b'),
       agent('working', state: AgentState.working),
@@ -18,17 +18,15 @@ void main() {
       agent('finished', unread: true),
       agent('question', state: AgentState.waitingForAnswer),
       agent('permission', state: AgentState.waitingForPermission),
-      agent('read finished'),
     ];
 
-    expect(byAttention(agents).map((agent) => agent.name), [
-      'permission',
-      'question',
+    expect(alphabetically(agents).map((agent) => agent.name), [
       'finished',
-      'working',
       'Idle a',
       'idle b',
-      'read finished',
+      'permission',
+      'question',
+      'working',
     ]);
   });
 
@@ -39,7 +37,7 @@ void main() {
       for (final id in ['c', 'a', 'b', 'd', 'e']) named(id),
     ];
 
-    expect(byAttention(agents).map((agent) => agent.id), [
+    expect(alphabetically(agents).map((agent) => agent.id), [
       'c',
       'a',
       'b',

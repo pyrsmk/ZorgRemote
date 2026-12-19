@@ -15,7 +15,7 @@ class AgentList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final sorted = byAttention(agents);
+    final sorted = alphabetically(agents);
     if (sorted.isEmpty) {
       return Center(
         child: Text(

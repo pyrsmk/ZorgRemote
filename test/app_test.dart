@@ -233,7 +233,7 @@ void main() {
   });
 
   testWidgets(
-    'the agents of the open workspaces come by attention, named after their workspace',
+    'the agents of the open workspaces come alphabetically, named after their workspace',
     (tester) async {
       await launch(tester);
       final names = tester
@@ -247,14 +247,14 @@ void main() {
           .toList();
 
       expect(names, [
-        'Zorg',
-        'Zorg Remote',
-        'Zorg',
         'Blog',
+        'Notes',
+        'Zorg',
+        'Zorg',
         'Zorg',
         'Zorg',
         'Zorg Remote',
-        'Notes',
+        'Zorg Remote',
       ]);
     },
   );
