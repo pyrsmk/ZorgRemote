@@ -550,7 +550,7 @@ class _ToolLine extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Catppuccin.of(context);
     final entry = entries.first;
-    final error = entries.any((entry) => entry.error);
+    final error = entries.last.error;
     final color = error ? colors.red : colors.overlay1;
     final summary = _summary;
     return Row(

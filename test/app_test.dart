@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:zorg_remote/agent_screen.dart';
 import 'package:zorg_remote/files.dart';
 import 'package:zorg_remote/main.dart';
 import 'package:zorg_remote/notifications.dart';
@@ -573,6 +574,34 @@ void main() {
     await remote.sendState(tester);
     expect(find.text('Working…'), findsNothing);
   });
+
+  testWidgets(
+    'a stack of commands shows in red only when its last one failed',
+    (tester) async {
+      final remote = await launch(tester);
+      await tester.tap(agentTile('zorg-review'));
+      await tester.pumpAndSettle();
+      remote.zorgSide.receive(
+        threadFrame('zorg-review', [
+          toolEntry('t1', 'Bash', 'cargo build', error: true),
+          toolEntry('t2', 'Bash', 'cargo build'),
+        ]),
+      );
+      await tester.pumpAndSettle();
+      final colors = Catppuccin.of(tester.element(find.byType(AgentScreen)));
+      Color? iconColor() =>
+          tester.widget<Icon>(find.byIcon(LucideIcons.squareTerminal)).color;
+      expect(iconColor(), colors.overlay1);
+
+      remote.zorgSide.receive(
+        threadFrame('zorg-review', [
+          toolEntry('t3', 'Bash', 'cargo test', error: true),
+        ], reset: false),
+      );
+      await tester.pumpAndSettle();
+      expect(iconColor(), colors.red);
+    },
+  );
 
   testWidgets('an open agent is watched again after a reconnection', (
     tester,
