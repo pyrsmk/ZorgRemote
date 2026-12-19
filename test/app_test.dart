@@ -277,6 +277,31 @@ void main() {
     expect(remote.zorgSide.commands, hasLength(2));
   });
 
+  testWidgets('sending a message brings the thread back to its end', (
+    tester,
+  ) async {
+    final remote = await launch(tester);
+    await tester.tap(agentTile('zorg-review'));
+    await tester.pumpAndSettle();
+    remote.zorgSide.receive(
+      threadFrame('zorg-review', [
+        for (var index = 0; index < 40; index++)
+          assistantEntry('a$index', 'Answer number $index'),
+      ]),
+    );
+    await tester.pumpAndSettle();
+    await tester.drag(find.byType(ListView), const Offset(0, 1500));
+    await tester.pumpAndSettle();
+    final thread = tester.widget<ListView>(find.byType(ListView));
+    expect(thread.controller!.offset, greaterThan(0));
+
+    await tester.enterText(find.byType(TextField), 'Go on');
+    await tester.pump();
+    await tester.tap(find.byTooltip('Send'));
+    await tester.pumpAndSettle();
+    expect(thread.controller!.offset, 0);
+  });
+
   testWidgets('an agent shows the thread Zorg sends, while it is open', (
     tester,
   ) async {

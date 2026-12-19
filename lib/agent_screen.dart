@@ -28,6 +28,7 @@ class AgentScreen extends StatefulWidget {
 class _AgentScreenState extends State<AgentScreen> {
   final _message = TextEditingController();
   final _focus = FocusNode();
+  final _scroll = ScrollController();
   late final ZorgSession _session = ZorgScope.read(context);
   late final RemoteFiles _files;
   late final List<LocalFile> _attachments = [...widget.attachments];
@@ -46,6 +47,7 @@ class _AgentScreenState extends State<AgentScreen> {
     _session.unwatch(widget.agentId);
     _message.dispose();
     _focus.dispose();
+    _scroll.dispose();
     for (final file in _attachments) {
       _files.discard(file);
     }
@@ -109,6 +111,7 @@ class _AgentScreenState extends State<AgentScreen> {
                     ),
                   )
                 : ListView(
+                    controller: _scroll,
                     reverse: true,
                     padding: const EdgeInsets.all(16),
                     children: [
@@ -356,6 +359,13 @@ class _AgentScreenState extends State<AgentScreen> {
       ].join('\n\n'),
     );
     _message.clear();
+    if (_scroll.hasClients) {
+      _scroll.animateTo(
+        0,
+        duration: const Duration(milliseconds: 250),
+        curve: Curves.easeOut,
+      );
+    }
     setState(() {
       _attachments.clear();
       _sending = null;
