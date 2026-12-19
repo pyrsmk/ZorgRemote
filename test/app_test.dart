@@ -11,6 +11,7 @@ import 'package:zorg_remote/notifications.dart';
 import 'package:zorg_remote/protocol.dart';
 import 'package:zorg_remote/push.dart';
 import 'package:zorg_remote/session.dart';
+import 'package:zorg_remote/spinner.dart';
 
 import 'fake_zorg.dart';
 
@@ -344,6 +345,19 @@ void main() {
     await tester.tap(find.byTooltip('Send'));
     await tester.pumpAndSettle();
     expect(thread.controller!.offset, 0);
+  });
+
+  testWidgets('the title of an agent shows its state icon', (tester) async {
+    await launch(tester);
+    await tester.tap(agentTile('zorg-watch'));
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(
+        of: find.byType(AppBar),
+        matching: find.byType(ZorgSpinner),
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets('an agent shows the thread Zorg sends, while it is open', (
