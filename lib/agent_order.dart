@@ -9,9 +9,15 @@ int attentionGroup(Agent agent) {
 }
 
 List<Agent> byAttention(Iterable<Agent> agents) {
-  return agents.toList()..sort((a, b) {
-    final group = attentionGroup(a).compareTo(attentionGroup(b));
-    if (group != 0) return group;
-    return a.label.toLowerCase().compareTo(b.label.toLowerCase());
-  });
+  final ranked = agents.indexed.toList()
+    ..sort((a, b) {
+      final group = attentionGroup(a.$2).compareTo(attentionGroup(b.$2));
+      if (group != 0) return group;
+      final label = a.$2.label.toLowerCase().compareTo(
+        b.$2.label.toLowerCase(),
+      );
+      if (label != 0) return label;
+      return a.$1.compareTo(b.$1);
+    });
+  return [for (final (_, agent) in ranked) agent];
 }

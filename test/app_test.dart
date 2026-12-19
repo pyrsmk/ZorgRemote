@@ -119,6 +119,8 @@ Future<Remote> launch(
   return remote;
 }
 
+Finder agentTile(String id) => find.byKey(ValueKey(id));
+
 Finder tileOf(String name) => find.ancestor(
   of: find.textContaining(name, findRichText: true),
   matching: find.byType(ListTile),
@@ -242,21 +244,21 @@ void main() {
           .toList();
 
       expect(names, [
-        'Zorg 1',
-        'Zorg Remote 1',
-        'Zorg 2',
-        'Blog 1',
-        'Zorg 3',
-        'Zorg 4',
-        'Zorg Remote 2',
-        'Notes 1',
+        'Zorg',
+        'Zorg Remote',
+        'Zorg',
+        'Blog',
+        'Zorg',
+        'Zorg',
+        'Zorg Remote',
+        'Notes',
       ]);
     },
   );
 
   testWidgets('opening a finished agent marks it read once', (tester) async {
     final remote = await launch(tester);
-    await tester.tap(tileOf('Zorg 2'));
+    await tester.tap(agentTile('zorg-docs'));
     await tester.pumpAndSettle();
 
     expect(remote.zorgSide.commands, [
@@ -275,7 +277,7 @@ void main() {
     tester,
   ) async {
     final remote = await launch(tester);
-    await tester.tap(tileOf('Zorg 4'));
+    await tester.tap(agentTile('zorg-review'));
     await tester.pumpAndSettle();
     expect(remote.zorgSide.lastCommand, {
       ...remote.zorgSide.lastCommand,
@@ -378,7 +380,7 @@ void main() {
     tester,
   ) async {
     final remote = await launch(tester);
-    await tester.tap(tileOf('Zorg 4'));
+    await tester.tap(agentTile('zorg-review'));
     await tester.pumpAndSettle();
     remote.zorgSide.drop();
     await tester.pump();
@@ -409,13 +411,13 @@ void main() {
     await remote.sendState(tester);
     expect(
       find.descendant(
-        of: tileOf('Zorg 4'),
+        of: agentTile('zorg-review'),
         matching: find.text('Bash: rm -rf build'),
       ),
       findsOneWidget,
     );
 
-    await tester.tap(tileOf('Zorg 4'));
+    await tester.tap(agentTile('zorg-review'));
     await tester.pumpAndSettle();
     remote.zorgSide.receive(threadFrame('zorg-review', []));
     await tester.pumpAndSettle();
@@ -460,10 +462,13 @@ void main() {
       };
     await remote.sendState(tester);
     expect(
-      find.descendant(of: tileOf('Zorg 4'), matching: find.text('Question')),
+      find.descendant(
+        of: agentTile('zorg-review'),
+        matching: find.text('Question'),
+      ),
       findsOneWidget,
     );
-    await tester.tap(tileOf('Zorg 4'));
+    await tester.tap(agentTile('zorg-review'));
     await tester.pumpAndSettle();
     remote.zorgSide.receive(threadFrame('zorg-review', []));
     await tester.pumpAndSettle();
@@ -552,7 +557,7 @@ void main() {
     tester,
   ) async {
     final remote = await launch(tester);
-    await tester.tap(tileOf('Zorg 4'));
+    await tester.tap(agentTile('zorg-review'));
     await tester.pumpAndSettle();
     remote.zorgSide.receive(
       threadFrame('zorg-review', [
@@ -589,16 +594,16 @@ void main() {
     tester,
   ) async {
     final remote = await launch(tester);
-    await tester.longPress(tileOf('Zorg 3'));
+    await tester.longPress(agentTile('zorg-watch'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Close').last);
     await tester.pumpAndSettle();
-    expect(find.text('Close “Zorg 3”?'), findsOneWidget);
+    expect(find.text('Close “Zorg”?'), findsOneWidget);
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
     expect(remote.zorgSide.commands, isEmpty);
 
-    await tester.longPress(tileOf('Zorg 4'));
+    await tester.longPress(agentTile('zorg-review'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Close').last);
     await tester.pumpAndSettle();
@@ -622,7 +627,7 @@ void main() {
     await remote.sendState(tester);
     await tester.pumpAndSettle();
 
-    expect(find.widgetWithText(AppBar, 'Blog 2'), findsOneWidget);
+    expect(find.widgetWithText(AppBar, 'Blog'), findsOneWidget);
   });
 
   testWidgets(
@@ -661,7 +666,7 @@ void main() {
       remote.demo.agents.add(agentFrame('site-new', 'site', 'Claude 1'));
       await remote.sendState(tester);
       await tester.pumpAndSettle();
-      expect(find.widgetWithText(AppBar, 'Website 1'), findsOneWidget);
+      expect(find.widgetWithText(AppBar, 'Website'), findsOneWidget);
     },
   );
 
@@ -704,11 +709,14 @@ void main() {
   ) async {
     final remote = await launch(tester);
     expect(
-      find.descendant(of: tileOf('Notes 1'), matching: find.text('Asleep')),
+      find.descendant(
+        of: agentTile('notes-sort'),
+        matching: find.text('Asleep'),
+      ),
       findsOneWidget,
     );
 
-    await tester.tap(tileOf('Notes 1'));
+    await tester.tap(agentTile('notes-sort'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'Sort the notes');
     await tester.pump();
@@ -756,7 +764,7 @@ void main() {
 
   testWidgets('an error of Zorg shows to the user', (tester) async {
     final remote = await launch(tester);
-    await tester.longPress(tileOf('Zorg 4'));
+    await tester.longPress(agentTile('zorg-review'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Close').last);
     await tester.pumpAndSettle();
@@ -779,9 +787,9 @@ void main() {
       remote.zorgSide.drop();
       await tester.pump();
       expect(find.textContaining('Zorg unreachable since'), findsOneWidget);
-      expect(find.textContaining('Zorg 1'), findsOneWidget);
+      expect(agentTile('zorg-tests'), findsOneWidget);
 
-      await tester.tap(tileOf('Zorg 1'));
+      await tester.tap(agentTile('zorg-tests'));
       await tester.pumpAndSettle();
       expect(tester.widget<TextField>(find.byType(TextField)).enabled, isFalse);
 
@@ -944,7 +952,7 @@ void main() {
         ..['unread'] = true
         ..['error'] = 'API Error: Connection lost mid-response.';
       await remote.sendState(tester);
-      final review = tileOf('Zorg 4');
+      final review = agentTile('zorg-review');
       expect(
         find.descendant(of: review, matching: find.text('Error')),
         findsOneWidget,
@@ -991,7 +999,7 @@ void main() {
       goToForeground(tester);
       remote.notifier.open('zorg-watch');
       await tester.pumpAndSettle();
-      expect(find.widgetWithText(AppBar, 'Zorg 3'), findsOneWidget);
+      expect(find.widgetWithText(AppBar, 'Zorg'), findsOneWidget);
 
       remote.demo.agent('zorg-watch')['unread'] = false;
       await remote.sendState(tester);
@@ -1115,7 +1123,7 @@ void main() {
 
       await remote.sendState(tester);
       await tester.pumpAndSettle();
-      expect(find.widgetWithText(AppBar, 'Zorg 3'), findsOneWidget);
+      expect(find.widgetWithText(AppBar, 'Zorg'), findsOneWidget);
     },
   );
 
@@ -1135,7 +1143,7 @@ void main() {
       remote.platform
         ..images = [local('shot.png', 'image/png')]
         ..files = [local('notes.txt', 'text/plain')];
-      await tester.tap(tileOf('Zorg 4'));
+      await tester.tap(agentTile('zorg-review'));
       await tester.pumpAndSettle();
       for (final source in ['Photos', 'Files']) {
         await tester.tap(find.byTooltip('Attach files'));
@@ -1196,9 +1204,9 @@ void main() {
     expect(find.widgetWithText(AppBar, 'Send to an agent'), findsOneWidget);
     expect(find.text('shot.png'), findsOneWidget);
 
-    await tester.tap(tileOf('Zorg 4'));
+    await tester.tap(agentTile('zorg-review'));
     await tester.pumpAndSettle();
-    expect(find.widgetWithText(AppBar, 'Zorg 4'), findsOneWidget);
+    expect(find.widgetWithText(AppBar, 'Zorg'), findsOneWidget);
     expect(find.widgetWithText(InputChip, 'shot.png'), findsOneWidget);
     await tester.pageBack();
     await tester.pumpAndSettle();

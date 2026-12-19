@@ -75,11 +75,11 @@ class ZorgState {
       workspaces: [for (final workspace in workspaces) _workspace(workspace)],
       agents: [
         for (final workspace in workspaces)
-          for (final (index, agent) in (workspace['agents'] as List).indexed)
+          for (final agent in workspace['agents'] as List)
             _agent(
               agent as Map,
               workspace['id'] as String,
-              '${workspace['name']} ${index + 1}',
+              workspace['name'] as String,
             ),
       ],
       taskLists: [

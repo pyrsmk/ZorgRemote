@@ -31,4 +31,20 @@ void main() {
       'read finished',
     ]);
   });
+
+  test('agents of one workspace keep the order of Zorg', () {
+    Agent named(String id) =>
+        Agent(id: id, workspaceId: 'w', name: id, label: 'Zorg');
+    final agents = [
+      for (final id in ['c', 'a', 'b', 'd', 'e']) named(id),
+    ];
+
+    expect(byAttention(agents).map((agent) => agent.id), [
+      'c',
+      'a',
+      'b',
+      'd',
+      'e',
+    ]);
+  });
 }

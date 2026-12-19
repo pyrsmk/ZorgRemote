@@ -27,7 +27,8 @@ class AgentList extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.symmetric(vertical: 8),
       children: [
-        for (final agent in sorted) AgentTile(agent: agent, onOpen: onOpen),
+        for (final agent in sorted)
+          AgentTile(key: ValueKey(agent.id), agent: agent, onOpen: onOpen),
       ],
     );
   }
