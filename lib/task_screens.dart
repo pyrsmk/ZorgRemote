@@ -366,6 +366,9 @@ class _TaskTile extends StatelessWidget {
     final colors = Catppuccin.of(context);
     return ListTile(
       contentPadding: const EdgeInsets.only(left: 4, right: 16),
+      visualDensity: const VisualDensity(vertical: -4),
+      minLeadingWidth: 0,
+      horizontalTitleGap: 4,
       leading: Checkbox(
         value: task.done,
         onChanged: session.reachable
