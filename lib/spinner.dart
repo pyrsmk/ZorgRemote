@@ -119,3 +119,60 @@ class _RingPainter extends CustomPainter {
   @override
   bool shouldRepaint(_RingPainter old) => old.core != core;
 }
+
+class ZorgDot extends StatelessWidget {
+  const ZorgDot({super.key, this.size = 18});
+
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox.square(
+      dimension: size,
+      child: CustomPaint(
+        painter: _DotPainter(
+          core: Theme.of(context).brightness == Brightness.dark,
+        ),
+      ),
+    );
+  }
+}
+
+class _DotPainter extends CustomPainter {
+  const _DotPainter({required this.core});
+
+  final bool core;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const haloScale = 1.3;
+    final unit = size.width / 24;
+    final center = size.center(Offset.zero);
+    canvas
+      ..drawCircle(
+        center,
+        6.5 * haloScale * unit,
+        Paint()
+          ..color = _glow.withValues(alpha: 0.6)
+          ..maskFilter = MaskFilter.blur(
+            BlurStyle.normal,
+            1.6 * haloScale * unit,
+          ),
+      )
+      ..drawCircle(center, 5.5 * unit, Paint()..color = _tube);
+    if (core) {
+      final heart = Rect.fromCircle(center: center, radius: 4 * unit);
+      canvas.drawCircle(
+        center,
+        4 * unit,
+        Paint()
+          ..shader = RadialGradient(
+            colors: [_core.withValues(alpha: 0.95), _core.withValues(alpha: 0)],
+          ).createShader(heart),
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DotPainter old) => old.core != core;
+}

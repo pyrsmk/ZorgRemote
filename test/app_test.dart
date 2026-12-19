@@ -360,6 +360,23 @@ void main() {
     );
   });
 
+  testWidgets('the way back shows a dot while another agent has finished', (
+    tester,
+  ) async {
+    final remote = await launch(tester);
+    await tester.tap(agentTile('zorg-review'));
+    await tester.pumpAndSettle();
+    final news = find.descendant(
+      of: find.byTooltip('Back'),
+      matching: find.byType(ZorgDot),
+    );
+    expect(news, findsOneWidget);
+
+    remote.demo.agent('zorg-docs')['unread'] = false;
+    await remote.sendState(tester);
+    expect(news, findsNothing);
+  });
+
   testWidgets('an agent shows the thread Zorg sends, while it is open', (
     tester,
   ) async {

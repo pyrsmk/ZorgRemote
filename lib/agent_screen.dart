@@ -76,6 +76,11 @@ class _AgentScreenState extends State<AgentScreen> {
     return Scaffold(
       appBar: AppBar(
         titleSpacing: 0,
+        leading: _BackButton(
+          news: session.agents.any(
+            (other) => other.id != agent.id && other.isFinishedUnread,
+          ),
+        ),
         title: Row(
           children: [
             StateIcon(agent),
@@ -470,6 +475,27 @@ class _UserBubble extends StatelessWidget {
           ),
           child: SelectableText(text),
         ),
+      ),
+    );
+  }
+}
+
+class _BackButton extends StatelessWidget {
+  const _BackButton({required this.news});
+
+  final bool news;
+
+  @override
+  Widget build(BuildContext context) {
+    return IconButton(
+      tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+      onPressed: () => Navigator.maybePop(context),
+      icon: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          const BackButtonIcon(),
+          if (news) const Positioned(right: -6, bottom: -6, child: ZorgDot()),
+        ],
       ),
     );
   }
