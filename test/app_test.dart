@@ -376,6 +376,51 @@ void main() {
     });
   });
 
+  testWidgets('a working agent stacks its commands and tool calls', (
+    tester,
+  ) async {
+    final remote = await launch(tester);
+    remote.demo.agent('zorg-review')['state'] = 'working';
+    await remote.sendState(tester);
+    await tester.tap(agentTile('zorg-review'));
+    await tester.pumpAndSettle();
+    remote.zorgSide.receive(
+      threadFrame('zorg-review', [
+        userEntry('u1', 'Ship it'),
+        toolEntry('t1', 'Bash', 'cargo build'),
+        toolEntry('t2', 'Bash', 'cargo test'),
+        toolEntry('t3', 'Read', 'src/main.rs'),
+        toolEntry('t4', 'mcp__zorg__list_layout', ''),
+      ]),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining('2 commands run', findRichText: true),
+      findsOneWidget,
+    );
+    expect(find.textContaining('cargo test', findRichText: true), findsNothing);
+    expect(
+      find.textContaining('src/main.rs', findRichText: true),
+      findsOneWidget,
+    );
+    expect(find.text('Working…'), findsOneWidget);
+
+    remote.zorgSide.receive(
+      threadFrame('zorg-review', [
+        toolEntry('t5', 'mcp__zorg__open_file', 'lib.rs'),
+      ], reset: false),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining('Tools  2 calls', findRichText: true),
+      findsOneWidget,
+    );
+
+    remote.demo.agent('zorg-review')['state'] = 'idle';
+    await remote.sendState(tester);
+    expect(find.text('Working…'), findsNothing);
+  });
+
   testWidgets('an open agent is watched again after a reconnection', (
     tester,
   ) async {

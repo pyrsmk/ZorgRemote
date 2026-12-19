@@ -7,6 +7,7 @@ import 'files.dart';
 import 'model.dart';
 import 'request_card.dart';
 import 'session.dart';
+import 'spinner.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -130,10 +131,18 @@ class _AgentScreenState extends State<AgentScreen> {
                             request: request,
                           ),
                         ),
-                      for (final entry in entries.reversed)
+                      if (agent.state == AgentState.working && request == null)
+                        const Padding(
+                          padding: EdgeInsets.only(bottom: 12),
+                          child: _WorkingLine(),
+                        ),
+                      for (final group in stackTools(entries).reversed)
                         Padding(
                           padding: const EdgeInsets.only(bottom: 12),
-                          child: EntryView(entry, key: ValueKey(entry.id)),
+                          child: EntryView(
+                            group,
+                            key: ValueKey(group.first.id),
+                          ),
                         ),
                       if (thread.truncated)
                         Padding(
@@ -329,18 +338,41 @@ class _AgentScreenState extends State<AgentScreen> {
   }
 }
 
-class EntryView extends StatelessWidget {
-  const EntryView(this.entry, {super.key});
+List<List<ThreadEntry>> stackTools(List<ThreadEntry> entries) {
+  final groups = <List<ThreadEntry>>[];
+  for (final entry in entries) {
+    final stack = _stack(entry);
+    final last = groups.lastOrNull;
+    if (stack != null && last != null && _stack(last.first) == stack) {
+      last.add(entry);
+    } else {
+      groups.add([entry]);
+    }
+  }
+  return groups;
+}
 
-  final ThreadEntry entry;
+IconData? _stack(ThreadEntry entry) {
+  if (entry.role != EntryRole.tool) return null;
+  final icon = toolIcon(entry.tool);
+  return icon == LucideIcons.squareTerminal || icon == LucideIcons.wrench
+      ? icon
+      : null;
+}
+
+class EntryView extends StatelessWidget {
+  const EntryView(this.entries, {super.key});
+
+  final List<ThreadEntry> entries;
 
   @override
   Widget build(BuildContext context) {
-    final files = entry.files;
+    final entry = entries.first;
+    final files = [for (final entry in entries) ...entry.files];
     final body = switch (entry.role) {
       EntryRole.user => _UserBubble(entry.text),
       EntryRole.assistant => _AssistantText(entry),
-      EntryRole.tool => _ToolLine(entry),
+      EntryRole.tool => _ToolLine(entries),
     };
     if (files.isEmpty) return body;
     return Column(
@@ -422,15 +454,32 @@ class _AssistantText extends StatelessWidget {
 }
 
 class _ToolLine extends StatelessWidget {
-  const _ToolLine(this.entry);
+  const _ToolLine(this.entries);
 
-  final ThreadEntry entry;
+  final List<ThreadEntry> entries;
+
+  String get _title {
+    final tools = {for (final entry in entries) entry.tool};
+    return tools.length == 1 ? tools.single ?? 'Tool' : 'Tools';
+  }
+
+  String get _summary {
+    if (entries.length == 1) {
+      return entries.single.summary ?? entries.single.text;
+    }
+    final count = entries.length;
+    return toolIcon(entries.first.tool) == LucideIcons.squareTerminal
+        ? '$count commands run'
+        : '$count calls';
+  }
 
   @override
   Widget build(BuildContext context) {
     final colors = Catppuccin.of(context);
-    final color = entry.error ? colors.red : colors.overlay1;
-    final summary = entry.summary ?? entry.text;
+    final entry = entries.first;
+    final error = entries.any((entry) => entry.error);
+    final color = error ? colors.red : colors.overlay1;
+    final summary = _summary;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -444,22 +493,45 @@ class _ToolLine extends StatelessWidget {
             TextSpan(
               children: [
                 TextSpan(
-                  text: entry.tool ?? 'Tool',
+                  text: _title,
                   style: TextStyle(
                     fontWeight: FontWeight.w600,
-                    color: entry.error ? colors.red : colors.subtext0,
+                    color: error ? colors.red : colors.subtext0,
                   ),
                 ),
                 if (summary.isNotEmpty)
                   TextSpan(
                     text: '  $summary',
-                    style: const TextStyle(fontFamily: monospace, fontSize: 12),
+                    style: entries.length == 1
+                        ? const TextStyle(fontFamily: monospace, fontSize: 12)
+                        : null,
                   ),
               ],
             ),
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(color: color, fontSize: 13, height: 1.4),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _WorkingLine extends StatelessWidget {
+  const _WorkingLine();
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        const ZorgSpinner(size: 18),
+        const SizedBox(width: 10),
+        Text(
+          'Working…',
+          style: TextStyle(
+            color: Catppuccin.of(context).subtext0,
+            fontSize: 13,
           ),
         ),
       ],
