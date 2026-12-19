@@ -497,7 +497,7 @@ class _BackButton extends StatelessWidget {
         clipBehavior: Clip.none,
         children: [
           const BackButtonIcon(),
-          if (news) const Positioned(right: -6, bottom: -6, child: ZorgDot()),
+          if (news) const Positioned(right: -6, top: -6, child: ZorgDot()),
         ],
       ),
     );
