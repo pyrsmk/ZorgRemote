@@ -81,6 +81,7 @@ class Agent {
     this.last,
     this.model,
     this.effort,
+    this.ultracode = false,
   }) : label = label ?? name;
 
   final String id;
@@ -94,6 +95,7 @@ class Agent {
   final String? last;
   final String? model;
   final String? effort;
+  final bool ultracode;
 
   String get modelLine => [model, effort].nonNulls.join(' · ');
 

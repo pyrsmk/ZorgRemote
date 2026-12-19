@@ -150,6 +150,7 @@ class ZorgState {
       error: json['error'] as String?,
       model: json['model'] as String?,
       effort: json['effort'] as String?,
+      ultracode: json['ultracode'] == true,
       request: request,
       last: switch (json['last']) {
         final String line => plainText(line),

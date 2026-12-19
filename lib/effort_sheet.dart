@@ -27,7 +27,7 @@ class EffortSheet extends StatelessWidget {
     final agent = session.agent(agentId);
     if (agent == null) return const SizedBox.shrink();
     final colors = Catppuccin.of(context);
-    return Material(
+    final content = Material(
       type: MaterialType.transparency,
       child: SafeArea(
         child: Column(
@@ -63,10 +63,24 @@ class EffortSheet extends StatelessWidget {
                   session.setEffort(agent.id, level);
                 },
               ),
+            SwitchListTile(
+              contentPadding: const EdgeInsets.symmetric(horizontal: 24),
+              secondary: Icon(LucideIcons.rainbow, color: colors.overlay1),
+              title: const Text('Ultracode'),
+              value: agent.ultracode,
+              onChanged: (on) => session.setUltracode(agent.id, on),
+            ),
             const SizedBox(height: 8),
           ],
         ),
       ),
+    );
+    if (!agent.ultracode) return content;
+    return Stack(
+      children: [
+        const Positioned.fill(child: RepaintBoundary(child: Rainbow())),
+        RepaintBoundary(child: content),
+      ],
     );
   }
 }
@@ -100,4 +114,77 @@ class _LevelTile extends StatelessWidget {
       onTap: onTap,
     );
   }
+}
+
+class Rainbow extends StatefulWidget {
+  const Rainbow({super.key});
+
+  @override
+  State<Rainbow> createState() => _RainbowState();
+}
+
+class _RainbowState extends State<Rainbow> with SingleTickerProviderStateMixin {
+  late final _shift = AnimationController(
+    vsync: this,
+    duration: const Duration(seconds: 4),
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _shift.stop();
+    } else if (!_shift.isAnimating) {
+      _shift.repeat();
+    }
+  }
+
+  @override
+  void dispose() {
+    _shift.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Catppuccin.of(context);
+    final background = Theme.of(context).bottomSheetTheme.backgroundColor!;
+    final hues = [
+      colors.red,
+      colors.peach,
+      colors.yellow,
+      colors.green,
+      colors.blue,
+      colors.mauve,
+      colors.red,
+    ];
+    final tints = [
+      for (final hue in hues)
+        Color.alphaBlend(hue.withValues(alpha: 0.3), background),
+    ];
+    return AnimatedBuilder(
+      animation: _shift,
+      builder: (context, _) => DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: tints,
+            tileMode: TileMode.repeated,
+            transform: _Slide(_shift.value),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Slide extends GradientTransform {
+  const _Slide(this.shift);
+
+  final double shift;
+
+  @override
+  Matrix4 transform(Rect bounds, {TextDirection? textDirection}) =>
+      Matrix4.translationValues(bounds.width * shift, bounds.height * shift, 0);
 }

@@ -15,7 +15,8 @@ your private [Tailscale](https://tailscale.com) network.
   runs, its commands in a row gathered on one line that counts them as they run, and a loader while it works. Its
   model and effort show under its name, once its status line gave them to Zorg.
 - Answer an agent from the phone: allow or deny a permission, pick the answers to its questions, one page each, or
-  reply in your own words. Write to it, even while it works, stop, compact or clear it, set its effort. What you send
+  reply in your own words. Write to it, even while it works, stop, compact or clear it, set its effort or turn its
+  ultracode on and off. What you send
   shows at once, greyed until the agent takes it.
 - Files the agent names in its answers or sends you open on the phone, never those it only reads or edits: images in
   a zoomable viewer, APKs straight into Android's installer (Android asks once to allow installs from Zorg Remote),

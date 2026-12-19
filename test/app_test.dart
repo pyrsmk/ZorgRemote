@@ -6,6 +6,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:zorg_remote/agent_screen.dart';
+import 'package:zorg_remote/effort_sheet.dart';
 import 'package:zorg_remote/files.dart';
 import 'package:zorg_remote/main.dart';
 import 'package:zorg_remote/notifications.dart';
@@ -386,6 +387,42 @@ void main() {
       findsOneWidget,
     );
   });
+
+  testWidgets(
+    'ultracode is switched from the effort sheet, which glows with it',
+    (tester) async {
+      final remote = await launch(tester);
+      await tester.tap(agentTile('zorg-review'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('More'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Effort'));
+      await tester.pumpAndSettle();
+      expect(find.byType(Rainbow), findsNothing);
+      await tester.tap(find.text('Ultracode'));
+      await tester.pumpAndSettle();
+      expect(remote.zorgSide.lastCommand, {
+        ...remote.zorgSide.lastCommand,
+        'command': 'ultracode',
+        'agent': 'zorg-review',
+        'on': true,
+      });
+      expect(tester.widget<Switch>(find.byType(Switch)).value, isFalse);
+
+      remote.demo.agents[3] = agentFrame(
+        'zorg-review',
+        'zorg',
+        'Review',
+        model: 'Opus 5.5',
+        effort: 'high',
+        ultracode: true,
+      );
+      await remote.sendState(tester);
+      await tester.pumpAndSettle();
+      expect(tester.widget<Switch>(find.byType(Switch)).value, isTrue);
+      expect(find.byType(Rainbow), findsOneWidget);
+    },
+  );
 
   testWidgets('the title of an agent shows its state icon', (tester) async {
     await launch(tester);

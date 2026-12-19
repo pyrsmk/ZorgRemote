@@ -171,6 +171,9 @@ class ZorgSession extends ChangeNotifier {
   void setEffort(String id, String level) =>
       _command('effort', {'agent': id, 'level': level});
 
+  void setUltracode(String id, bool on) =>
+      _command('ultracode', {'agent': id, 'on': on});
+
   Future<bool> answerPermission(
     String id,
     PermissionRequest request,

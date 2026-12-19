@@ -65,6 +65,7 @@ Frame agentFrame(
   String? error,
   String? model,
   String? effort,
+  bool ultracode = false,
 }) => {
   'id': id,
   'workspace': workspace,
@@ -74,6 +75,7 @@ Frame agentFrame(
   'error': ?error,
   'model': ?model,
   'effort': ?effort,
+  if (ultracode) 'ultracode': true,
 };
 
 Frame taskFrame(int id, String text, {bool done = false, String? reference}) =>
