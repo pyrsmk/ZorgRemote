@@ -1428,6 +1428,7 @@ void main() {
           index: index,
         );
         expect(upload['name'], name);
+        expect(tester.widget<TextField>(find.byType(TextField)).enabled, false);
         remote.zorgSide.answer(
           upload,
           extra: {'upload': name, 'path': '/zorg/tmp/$name'},
@@ -1439,6 +1440,7 @@ void main() {
         'Look at these\n\n/zorg/tmp/shot.png\n/zorg/tmp/notes.txt',
       );
       expect(find.byType(InputChip), findsNothing);
+      expect(tester.widget<TextField>(find.byType(TextField)).enabled, true);
       for (
         var tries = 0;
         tries < 100 && directory.listSync().isNotEmpty;

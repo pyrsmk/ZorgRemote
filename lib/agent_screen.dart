@@ -235,7 +235,7 @@ class _AgentScreenState extends State<AgentScreen> {
                 TextField(
                   controller: _message,
                   focusNode: _focus,
-                  enabled: session.reachable,
+                  enabled: session.reachable && sending == null,
                   minLines: 1,
                   maxLines: 6,
                   textCapitalization: TextCapitalization.sentences,
