@@ -279,6 +279,12 @@ class FakeFilePlatform implements FilePlatform {
     if (canOpen) opened.add(uri);
     return canOpen;
   }
+
+  @override
+  Future<bool> openLink(String url) async {
+    if (canOpen) opened.add(url);
+    return canOpen;
+  }
 }
 
 Frame threadFrame(

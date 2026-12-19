@@ -49,6 +49,8 @@ abstract interface class FilePlatform {
   });
 
   Future<bool> open(String uri, {required String mime});
+
+  Future<bool> openLink(String url);
 }
 
 class AndroidFilePlatform implements FilePlatform {
@@ -100,6 +102,10 @@ class AndroidFilePlatform implements FilePlatform {
   Future<bool> open(String uri, {required String mime}) async =>
       await _channel.invokeMethod<bool>('open', {'uri': uri, 'mime': mime}) ==
       true;
+
+  @override
+  Future<bool> openLink(String url) async =>
+      await _channel.invokeMethod<bool>('openLink', {'url': url}) == true;
 }
 
 enum FileOutcome { installing, needsInstallPermission, opened, saved }

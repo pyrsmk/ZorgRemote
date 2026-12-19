@@ -9,6 +9,14 @@ import 'files.dart';
 import 'model.dart';
 import 'theme.dart';
 
+Future<void> openLink(BuildContext context, String url) async {
+  final messenger = ScaffoldMessenger.of(context);
+  if (await FilesScope.of(context).platform.openLink(url)) return;
+  messenger
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(content: Text('No app opens $url')));
+}
+
 Future<void> openRemoteFile(
   BuildContext context,
   RemoteFile file, {

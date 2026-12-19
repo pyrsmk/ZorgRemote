@@ -499,7 +499,11 @@ class _AssistantText extends StatelessWidget {
         final file = entry.files
             .where((file) => file.path == target || file.name == target)
             .firstOrNull;
-        if (file != null) openRemoteFile(context, file);
+        if (file != null) {
+          openRemoteFile(context, file);
+        } else if (href != null) {
+          openLink(context, href);
+        }
       },
     );
   }

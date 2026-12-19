@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -1003,6 +1004,36 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.widgetWithText(AppBar, 'shot.png'), findsOneWidget);
     expect(remote.platform.saved, isEmpty);
+  });
+
+  testWidgets('a link of an answer opens in the app that handles it', (
+    tester,
+  ) async {
+    final remote = await launch(tester);
+    await tester.tap(agentTile('zorg-review'));
+    await tester.pumpAndSettle();
+    remote.zorgSide.receive(
+      threadFrame('zorg-review', [
+        assistantEntry('a1', '[Zorg](https://github.com/pyrsmk/Zorg)'),
+      ]),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tapAt(
+      tester.getTopLeft(find.byType(MarkdownBody)) + const Offset(10, 8),
+    );
+    await tester.pumpAndSettle();
+    expect(remote.platform.opened, ['https://github.com/pyrsmk/Zorg']);
+
+    remote.platform.canOpen = false;
+    await tester.tapAt(
+      tester.getTopLeft(find.byType(MarkdownBody)) + const Offset(10, 8),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      find.text('No app opens https://github.com/pyrsmk/Zorg'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('closing a busy agent asks first, an idle one closes at once', (

@@ -50,6 +50,7 @@ class MainActivity : FlutterActivity() {
                     "open" -> result.success(
                         open(Uri.parse(call.argument<String>("uri")!!), call.argument<String>("mime")!!)
                     )
+                    "openLink" -> result.success(openLink(Uri.parse(call.argument<String>("url")!!)))
                     else -> result.notImplemented()
                 }
             } catch (error: Exception) {
@@ -210,6 +211,14 @@ class MainActivity : FlutterActivity() {
             false
         }
     }
+
+    private fun openLink(url: Uri): Boolean =
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, url))
+            true
+        } catch (_: ActivityNotFoundException) {
+            false
+        }
 
     private fun shared(file: File): Uri = FileProvider.getUriForFile(this, "$packageName.files", file)
 }
