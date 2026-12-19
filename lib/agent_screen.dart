@@ -473,7 +473,10 @@ class _UserBubble extends StatelessWidget {
               bottomRight: Radius.circular(4),
             ),
           ),
-          child: SelectableText(text),
+          child: SelectableText(
+            text,
+            style: Theme.of(context).textTheme.bodyLarge,
+          ),
         ),
       ),
     );

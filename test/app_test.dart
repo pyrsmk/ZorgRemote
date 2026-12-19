@@ -377,6 +377,28 @@ void main() {
     expect(news, findsNothing);
   });
 
+  testWidgets('a sent message reads at the size it was written', (
+    tester,
+  ) async {
+    final remote = await launch(tester);
+    await tester.tap(agentTile('zorg-review'));
+    await tester.pumpAndSettle();
+    remote.zorgSide.receive(
+      threadFrame('zorg-review', [userEntry('u1', 'Review the parser')]),
+    );
+    await tester.pumpAndSettle();
+    double size(Finder field) => tester
+        .widget<EditableText>(
+          find.descendant(of: field, matching: find.byType(EditableText)),
+        )
+        .style
+        .fontSize!;
+    expect(
+      size(find.widgetWithText(SelectableText, 'Review the parser')),
+      size(find.byType(TextField)),
+    );
+  });
+
   testWidgets('an agent shows the thread Zorg sends, while it is open', (
     tester,
   ) async {
