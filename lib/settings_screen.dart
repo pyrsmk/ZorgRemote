@@ -11,7 +11,6 @@ class SettingsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final session = ZorgScope.of(context);
-    final colors = Catppuccin.of(context);
     return Scaffold(
       appBar: AppBar(
         title: const ScreenTitle(LucideIcons.settings, 'Settings'),
@@ -32,20 +31,10 @@ class SettingsScreen extends StatelessWidget {
                   ),
                   onTap: () => _editAgentCommand(context),
                 ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(56, 0, 16, 0),
-                  child: Text(
-                    'Typed in a new terminal of Zorg to start an agent.',
-                    style: TextStyle(fontSize: 12, color: colors.overlay1),
-                  ),
-                ),
                 const _Section('Zorg'),
                 ListTile(
                   leading: const Icon(LucideIcons.unlink),
                   title: const Text('Unpair'),
-                  subtitle: const Text(
-                    'Forget Zorg, to pair again from its QR code.',
-                  ),
                   onTap: () => _unpair(context),
                 ),
               ],
