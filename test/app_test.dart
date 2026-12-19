@@ -77,7 +77,7 @@ class Remote {
 
 Future<Remote> launch(
   WidgetTester tester, {
-  bool syncing = true,
+  bool greeted = true,
   Pairing? pairing = testPairing,
 }) async {
   SharedPreferences.setMockInitialValues({});
@@ -112,11 +112,8 @@ Future<Remote> launch(
   await tester.pumpWidget(
     ZorgRemoteApp(session: session, notifier: notifier, files: remote.files),
   );
-  if (syncing) {
-    session.startSync();
-    await tester.pump();
-    await remote.sendState(tester);
-  }
+  await tester.pump();
+  if (pairing != null && greeted) await remote.sendState(tester);
   return remote;
 }
 
@@ -182,20 +179,16 @@ void main() {
   testWidgets('a phone without pairing offers to scan the QR code of Zorg', (
     tester,
   ) async {
-    await launch(tester, syncing: false, pairing: null);
+    final remote = await launch(tester, pairing: null);
 
     expect(find.text('Scan the QR code'), findsOneWidget);
-    expect(find.text('Start syncing'), findsNothing);
+    expect(remote.zorg.connections, isEmpty);
   });
 
   testWidgets(
-    'syncing says hello with the token of the pairing, stopping closes the connection',
+    'a paired phone says hello with the token of the pairing at once, unpairing forgets it',
     (tester) async {
-      final remote = await launch(tester, syncing: false);
-      expect(find.text('Pair again'), findsOneWidget);
-
-      await tester.tap(find.text('Start syncing'));
-      await tester.pump();
+      final remote = await launch(tester, greeted: false);
       expect(
         remote.zorgSide.sent.first,
         helloFrame('secret', ['zorg', 'remote', 'blog', 'notes']),
@@ -208,19 +201,22 @@ void main() {
       expect(find.text('Agents'), findsWidgets);
 
       await openSettings(tester);
-      await tester.tap(find.text('Stop syncing'));
+      await tester.tap(find.text('Unpair'));
+      await tester.pumpAndSettle();
+      expect(remote.zorgSide.closed, isFalse);
+      await tester.tap(find.widgetWithText(TextButton, 'Unpair'));
       await tester.pumpAndSettle();
       expect(remote.zorgSide.closed, isTrue);
-      expect(find.text('Start syncing'), findsOneWidget);
+      expect(remote.session.pairing, isNull);
+      expect(remote.stored, isNull);
+      expect(find.text('Scan the QR code'), findsOneWidget);
     },
   );
 
   testWidgets('a pairing Zorg refuses is forgotten, with the reason', (
     tester,
   ) async {
-    final remote = await launch(tester, syncing: false);
-    await tester.tap(find.text('Start syncing'));
-    await tester.pump();
+    final remote = await launch(tester, greeted: false);
 
     remote.zorgSide.receive({
       'type': 'refused',
@@ -1227,14 +1223,14 @@ void main() {
     expect(remote.notifier.shown, isEmpty);
   });
 
-  testWidgets('stopping the sync removes the notifications', (tester) async {
+  testWidgets('unpairing removes the notifications', (tester) async {
     final remote = await launch(tester);
     goToBackground(tester);
     remote.demo.agent('zorg-review')['state'] = 'waiting_for_permission';
     await remote.sendState(tester);
     expect(remote.notifier.shown, isNotEmpty);
 
-    remote.session.stopSync();
+    remote.session.unpair();
     await tester.pump();
     expect(remote.notifier.shown, isEmpty);
   });
@@ -1242,10 +1238,8 @@ void main() {
   testWidgets(
     'the phone registers for pushes after each hello and when its target changes',
     (tester) async {
-      final remote = await launch(tester, syncing: false);
+      final remote = await launch(tester, greeted: false);
       remote.push.register('fid-1');
-      remote.session.startSync();
-      await tester.pump();
       expect(remote.zorgSide.commands, isEmpty);
 
       await remote.sendState(tester);
@@ -1268,7 +1262,7 @@ void main() {
   testWidgets(
     'a push shows, replaces and clears the notification of its agent',
     (tester) async {
-      final remote = await launch(tester, syncing: false);
+      final remote = await launch(tester, greeted: false);
       final id = notificationId('zorg-review');
       Future<void> push(String kind, String body) => deliverPush(
         remote.notifier,
@@ -1296,7 +1290,7 @@ void main() {
   testWidgets(
     'syncing in the background replaces a pushed notification instead of adding one',
     (tester) async {
-      final remote = await launch(tester, syncing: false);
+      final remote = await launch(tester, greeted: false);
       goToBackground(tester);
       await deliverPush(
         remote.notifier,
@@ -1309,8 +1303,6 @@ void main() {
       );
 
       remote.demo.agent('zorg-review')['state'] = 'waiting_for_permission';
-      remote.session.startSync();
-      await tester.pump();
       await remote.sendState(tester);
       Iterable<String> reviewTitles() => remote.notifier.shown.values
           .where((shown) => shown.agentId == 'zorg-review')
@@ -1324,12 +1316,11 @@ void main() {
   );
 
   testWidgets(
-    'tapping a notification while not syncing starts syncing and opens its agent',
+    'tapping a notification before Zorg lists its agent opens it once listed',
     (tester) async {
-      final remote = await launch(tester, syncing: false);
+      final remote = await launch(tester, greeted: false);
       remote.notifier.open('zorg-watch');
       await tester.pump();
-      expect(remote.session.syncing, isTrue);
 
       await remote.sendState(tester);
       await tester.pumpAndSettle();

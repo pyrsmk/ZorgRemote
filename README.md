@@ -39,6 +39,5 @@ Zorg Remote is not released yet: see [DEVELOPMENT.md](DEVELOPMENT.md) to build i
 3. In Zorg Remote, tap "Scan the QR code" and scan it. The phone connects to Zorg.
 4. In Agents, tap + to start an agent in one of Zorg's workspaces: the workspace opens on the phone.
 
-In Settings, "Stop syncing" disconnects the phone and keeps the pairing, notifications included; "Start syncing"
-connects again. Notifications stop with "Unpair Phone" in Zorg. To pair again,
-for instance after "Unpair Phone" in Zorg, tap "Pair again".
+Once paired, the app opens straight on the agents and stays in sync with Zorg. In Settings, "Unpair" makes the phone
+forget Zorg and its notifications stop; it then offers to scan a QR code again, as after "Unpair Phone" in Zorg.

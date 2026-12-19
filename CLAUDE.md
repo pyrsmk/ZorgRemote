@@ -36,7 +36,9 @@ Everything in the repository (code, UI strings, README, docs, commit messages) i
   background isolate (`handleBackgroundPush`). The phone registers with its Firebase installation id (FID, the
   `register()` API, enabled by `firebase_messaging_installation_id_enabled` in the manifest), sent with
   `register_push` after each hello and when it changes. `android/app/google-services.json` holds no secret.
-- A notification tapped while the app is not syncing starts syncing and opens its agent once Zorg lists it.
+- A paired session always syncs: it connects as soon as it has a pairing and only stops when unpaired, by the phone or
+  by Zorg's refusal. Pushes that come while unpaired are dropped, since Zorg still knows the phone.
+- A notification tapped before Zorg lists its agent opens it once Zorg does.
 - The plan usage of the Usage screen is the `usage` of the `state` frame: the last one an agent's status line gave Zorg,
   in Unix seconds, each window kept until Claude Code gives it again; a window past its reset is shown as reset.
 - Task lists and tasks are identified by their workspace and integer ids, as in Zorg.

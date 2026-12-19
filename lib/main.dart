@@ -87,7 +87,6 @@ class _ZorgRemoteAppState extends State<ZorgRemoteApp> {
     final navigator = _navigator.currentState;
     if (navigator == null || session.agent(agentId) == null) {
       _agentToOpen = agentId;
-      if (!session.syncing) session.startSync();
       return;
     }
     _agentToOpen = null;
@@ -98,7 +97,6 @@ class _ZorgRemoteAppState extends State<ZorgRemoteApp> {
   }
 
   void _share(List<LocalFile> files) {
-    if (!widget.session.syncing) widget.session.startSync();
     _navigator.currentState?.push(
       MaterialPageRoute<void>(builder: (_) => ShareScreen(files: files)),
     );
@@ -107,7 +105,7 @@ class _ZorgRemoteAppState extends State<ZorgRemoteApp> {
   void _openWhenSynced() {
     final agentId = _agentToOpen;
     if (agentId == null) return;
-    if (!widget.session.syncing) {
+    if (!widget.session.paired) {
       _agentToOpen = null;
     } else if (widget.session.agent(agentId) != null) {
       _openAgent(agentId);

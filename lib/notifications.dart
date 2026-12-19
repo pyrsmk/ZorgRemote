@@ -55,7 +55,7 @@ class AgentNotifications {
   void dispose() => _session.removeListener(_update);
 
   void _update() {
-    if (!_session.syncing) {
+    if (!_session.paired) {
       for (final agentId in _shown.toList()) {
         _cancel(agentId);
       }

@@ -39,7 +39,6 @@ void main() {
       storeOpenWorkspaces: (_) async {},
       storeAgentCommand: (_) async {},
     );
-    session.startSync();
     await pumpEventQueue();
     zorg.last.receive(DemoState().frame());
     directory = Directory.systemTemp.createTempSync('zorg_remote_files');

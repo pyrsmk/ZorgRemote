@@ -26,6 +26,7 @@ class ZorgSession extends ChangeNotifier {
   }) : _openIds = [...openWorkspaces],
        _push = push {
     _pushChanges = push?.changes.listen(_registerPush);
+    _open();
   }
 
   final Connect _connect;
@@ -38,7 +39,6 @@ class ZorgSession extends ChangeNotifier {
 
   Pairing? pairing;
   String? refusal;
-  bool syncing = false;
   bool connected = false;
   DateTime? unreachableSince;
   String agentCommand;
@@ -64,6 +64,8 @@ class ZorgSession extends ChangeNotifier {
   AgentThread? _thread;
   PlanUsage? _usage;
   final Map<String, Outbox> _outboxes = {};
+
+  bool get paired => pairing != null;
 
   bool get reachable => connected;
 
@@ -104,24 +106,15 @@ class ZorgSession extends ChangeNotifier {
     refusal = null;
     storePairing(pairing);
     _disconnect();
-    startSync();
-  }
-
-  void startSync() {
-    if (pairing == null) return;
-    _change(() {
-      syncing = true;
-      refusal = null;
-    });
+    _change(_clear);
     _open();
   }
 
-  void stopSync() {
+  void unpair() {
     _disconnect();
-    _change(() {
-      syncing = false;
-      _clear();
-    });
+    pairing = null;
+    storePairing(null);
+    _change(_clear);
   }
 
   void openWorkspace(String id) {
@@ -303,7 +296,7 @@ class ZorgSession extends ChangeNotifier {
       if (attempt == _attempt) _lose();
       return;
     }
-    if (attempt != _attempt || !syncing) {
+    if (attempt != _attempt || !paired) {
       connection.close();
       return;
     }
@@ -359,7 +352,7 @@ class ZorgSession extends ChangeNotifier {
 
   void _lose() {
     _disconnect();
-    if (!syncing) return;
+    if (!paired) return;
     _change(() {
       connected = false;
       unreachableSince ??= DateTime.now();
@@ -376,7 +369,6 @@ class ZorgSession extends ChangeNotifier {
     storePairing(null);
     _change(() {
       refusal = reason;
-      syncing = false;
       _clear();
     });
   }

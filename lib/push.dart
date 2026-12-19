@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 
+import 'connection.dart';
 import 'notifications.dart';
 
 abstract interface class PushTarget {
@@ -73,6 +74,7 @@ class FirebasePush implements PushTarget {
     FirebaseMessaging.onBackgroundMessage(handleBackgroundPush);
     FirebaseMessaging.onMessage.listen((message) async {
       if (PushMessage.fromData(message.data) case final push?) {
+        if (await loadPairing() == null) return;
         await deliverPush(notifier, push);
       }
     });
@@ -90,7 +92,7 @@ class FirebasePush implements PushTarget {
 @pragma('vm:entry-point')
 Future<void> handleBackgroundPush(RemoteMessage message) async {
   final push = PushMessage.fromData(message.data);
-  if (push == null) return;
+  if (push == null || await loadPairing() == null) return;
   final notifier = LocalNotifier();
   await notifier.initialize();
   await deliverPush(notifier, push);

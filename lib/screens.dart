@@ -16,7 +16,7 @@ class RootScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ZorgScope.of(context).syncing
+    return ZorgScope.of(context).paired
         ? const HomeScreen()
         : const WelcomeScreen();
   }
@@ -29,7 +29,6 @@ class WelcomeScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final session = ZorgScope.of(context);
     final colors = Catppuccin.of(context);
-    final paired = session.pairing != null;
     return Scaffold(
       body: SafeArea(
         child: Center(
@@ -46,9 +45,7 @@ class WelcomeScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  paired
-                      ? 'Start syncing to follow and drive the agents of Zorg.'
-                      : 'Run “Pair Phone” in Zorg, then scan its QR code.',
+                  'Run “Pair Phone” in Zorg, then scan its QR code.',
                   textAlign: TextAlign.center,
                   style: TextStyle(color: colors.subtext0),
                 ),
@@ -61,23 +58,11 @@ class WelcomeScreen extends StatelessWidget {
                   ),
                 ],
                 const SizedBox(height: 24),
-                if (paired) ...[
-                  FilledButton.icon(
-                    onPressed: session.startSync,
-                    icon: const Icon(LucideIcons.refreshCw, size: 18),
-                    label: const Text('Start syncing'),
-                  ),
-                  const SizedBox(height: 8),
-                  TextButton(
-                    onPressed: () => scanPairing(context),
-                    child: const Text('Pair again'),
-                  ),
-                ] else
-                  FilledButton.icon(
-                    onPressed: () => scanPairing(context),
-                    icon: const Icon(LucideIcons.scanQrCode, size: 18),
-                    label: const Text('Scan the QR code'),
-                  ),
+                FilledButton.icon(
+                  onPressed: () => scanPairing(context),
+                  icon: const Icon(LucideIcons.scanQrCode, size: 18),
+                  label: const Text('Scan the QR code'),
+                ),
               ],
             ),
           ),

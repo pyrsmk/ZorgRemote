@@ -1,7 +1,6 @@
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'pairing_screen.dart';
 import 'session.dart';
 import 'theme.dart';
 import 'widgets.dart';
@@ -42,18 +41,12 @@ class SettingsScreen extends StatelessWidget {
                 ),
                 const _Section('Zorg'),
                 ListTile(
-                  leading: const Icon(LucideIcons.refreshCwOff),
-                  title: const Text('Stop syncing'),
+                  leading: const Icon(LucideIcons.unlink),
+                  title: const Text('Unpair'),
                   subtitle: const Text(
-                    'Disconnect from Zorg and keep the pairing.',
+                    'Forget Zorg, to pair again from its QR code.',
                   ),
-                  onTap: session.stopSync,
-                ),
-                ListTile(
-                  leading: const Icon(LucideIcons.scanQrCode),
-                  title: const Text('Pair again'),
-                  subtitle: const Text('Scan a new QR code of Zorg.'),
-                  onTap: () => scanPairing(context),
+                  onTap: () => _unpair(context),
                 ),
               ],
             ),
@@ -61,6 +54,17 @@ class SettingsScreen extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  Future<void> _unpair(BuildContext context) async {
+    final session = ZorgScope.of(context);
+    final confirmed = await confirm(
+      context,
+      title: 'Unpair from Zorg?',
+      detail: 'Pairing again takes the QR code of “Pair Phone” in Zorg.',
+      action: 'Unpair',
+    );
+    if (confirmed) session.unpair();
   }
 
   Future<void> _editAgentCommand(BuildContext context) async {
