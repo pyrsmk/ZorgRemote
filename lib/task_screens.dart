@@ -64,7 +64,12 @@ class TodosScreen extends StatelessWidget {
                 : ListView(
                     padding: const EdgeInsets.only(bottom: 16),
                     children: [
-                      for (final workspace in session.workspaces) ...[
+                      for (final workspace
+                          in [...session.workspaces]..sort(
+                            (a, b) => a.name.toLowerCase().compareTo(
+                              b.name.toLowerCase(),
+                            ),
+                          )) ...[
                         _WorkspaceHeader(workspace),
                         for (final list in session.taskListsOf(workspace.id))
                           _TaskListTile(list),

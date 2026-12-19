@@ -1113,6 +1113,18 @@ void main() {
     expect(find.textContaining('Zorg unreachable since'), findsOneWidget);
   });
 
+  testWidgets('the todos come by workspace in alphabetical order', (
+    tester,
+  ) async {
+    await launch(tester);
+    await openTodos(tester);
+    final names = ['BLOG', 'NOTES', 'ZORG', 'ZORG REMOTE'];
+    final tops = [
+      for (final name in names) tester.getTopLeft(find.text(name)).dy,
+    ];
+    expect(tops, [...tops]..sort());
+  });
+
   testWidgets('tasks are added, checked, edited and deleted through Zorg', (
     tester,
   ) async {
