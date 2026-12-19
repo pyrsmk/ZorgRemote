@@ -266,3 +266,5 @@ class Outbox {
     if (messages.isEmpty) _handled.clear();
   }
 }
+
+const effortLevels = ['low', 'medium', 'high', 'xhigh', 'max'];

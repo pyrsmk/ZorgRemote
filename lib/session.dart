@@ -168,6 +168,9 @@ class ZorgSession extends ChangeNotifier {
 
   void clear(String id) => _command('clear', {'agent': id});
 
+  void setEffort(String id, String level) =>
+      _command('effort', {'agent': id, 'level': level});
+
   Future<bool> answerPermission(
     String id,
     PermissionRequest request,

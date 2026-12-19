@@ -346,6 +346,26 @@ void main() {
     expect(thread.controller!.offset, 0);
   });
 
+  testWidgets('the effort of an agent is set from its menu', (tester) async {
+    final remote = await launch(tester);
+    await tester.tap(agentTile('zorg-review'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('More'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Effort'));
+    await tester.pumpAndSettle();
+    expect(find.text('xhigh'), findsOneWidget);
+    await tester.tap(find.text('high'));
+    await tester.pumpAndSettle();
+    expect(remote.zorgSide.lastCommand, {
+      ...remote.zorgSide.lastCommand,
+      'command': 'effort',
+      'agent': 'zorg-review',
+      'level': 'high',
+    });
+    expect(find.text('xhigh'), findsNothing);
+  });
+
   testWidgets('the title of an agent shows its state icon', (tester) async {
     await launch(tester);
     await tester.tap(agentTile('zorg-watch'));

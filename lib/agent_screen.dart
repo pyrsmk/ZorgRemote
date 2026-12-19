@@ -99,6 +99,20 @@ class _AgentScreenState extends State<AgentScreen> {
                 icon: LucideIcons.eraser,
                 run: () => session.clear(agent.id),
               ),
+              'Effort': (
+                icon: LucideIcons.brain,
+                run: () => showActions(
+                  context,
+                  title: 'Effort',
+                  actions: {
+                    for (final level in effortLevels)
+                      level: (
+                        icon: LucideIcons.circle,
+                        run: () => session.setEffort(agent.id, level),
+                      ),
+                  },
+                ),
+              ),
               'Close': (
                 icon: LucideIcons.x,
                 run: () async {
