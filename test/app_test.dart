@@ -359,10 +359,39 @@ void main() {
       'agent': 'zorg-review',
       'text': 'Check the docs too',
     });
-    expect(find.text('Check the docs too'), findsNothing);
+    expect(find.text('Check the docs too'), findsOneWidget);
+    expect(
+      find.ancestor(
+        of: find.text('Check the docs too'),
+        matching: find.byType(Opacity),
+      ),
+      findsOneWidget,
+    );
+
+    remote.zorgSide.receive(
+      threadFrame('zorg-review', [
+        userEntry('u10', 'Check the docs too'),
+      ], reset: false),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Check the docs too'), findsOneWidget);
+    expect(
+      find.ancestor(
+        of: find.text('Check the docs too'),
+        matching: find.byType(Opacity),
+      ),
+      findsNothing,
+    );
 
     remote.demo.agent('zorg-review')['state'] = 'working';
     await remote.sendState(tester);
+    expect(find.byTooltip('Send'), findsNothing);
+    await tester.enterText(find.byType(TextField), 'And the README');
+    await tester.pump();
+    await tester.tap(find.byTooltip('Send'));
+    await tester.pump();
+    expect(remote.zorgSide.lastCommand['text'], 'And the README');
+    expect(find.text('And the README'), findsOneWidget);
     await tester.tap(find.byTooltip('Stop'));
     await tester.pump();
     expect(remote.zorgSide.lastCommand['command'], 'stop');

@@ -134,6 +134,14 @@ class _AgentScreenState extends State<AgentScreen> {
                     reverse: true,
                     padding: const EdgeInsets.all(16),
                     children: [
+                      for (final message in session.outgoing(agent.id).reversed)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 12),
+                          child: Opacity(
+                            opacity: 0.5,
+                            child: _UserBubble(message.text),
+                          ),
+                        ),
                       if (request != null)
                         Padding(
                           padding: const EdgeInsets.only(bottom: 12),

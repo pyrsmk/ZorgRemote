@@ -62,6 +62,7 @@ class ZorgSession extends ChangeNotifier {
   final Set<String> _markingRead = {};
   final List<String> _watchers = [];
   AgentThread? _thread;
+  final Map<String, Outbox> _outboxes = {};
 
   bool get reachable => connected;
 
@@ -153,8 +154,17 @@ class ZorgSession extends ChangeNotifier {
     _markingRead.remove(id);
   }
 
-  void send(String id, String text) =>
-      _command('send', {'agent': id, 'text': text});
+  List<OutgoingMessage> outgoing(String agentId) =>
+      List.unmodifiable(_outboxes[agentId]?.messages ?? const []);
+
+  Future<void> send(String id, String text) async {
+    final outbox = _outboxes[id] ??= Outbox();
+    late final OutgoingMessage message;
+    _change(() => message = outbox.add(text, thread(id)));
+    if (await _command('send', {'agent': id, 'text': text}) == null) {
+      _change(() => outbox.drop(message));
+    }
+  }
 
   void stop(String id) => _command('stop', {'agent': id});
 
@@ -398,6 +408,7 @@ class ZorgSession extends ChangeNotifier {
     _agents = [];
     _taskLists = [];
     _thread = null;
+    _outboxes.clear();
   }
 
   void _apply(ZorgState state) {
@@ -498,6 +509,7 @@ class ZorgSession extends ChangeNotifier {
         }
       }
       thread.received = true;
+      _outboxes[thread.agentId]?.settle(thread.entries);
     });
   }
 

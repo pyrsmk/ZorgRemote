@@ -88,7 +88,7 @@ class Agent {
 
   bool get isFailed => isFinishedUnread && error != null;
 
-  bool get acceptsMessages => state == AgentState.idle || isAsleep;
+  bool get acceptsMessages => !isWaiting;
 
   String get summary =>
       request?.description ?? (isFailed ? error : null) ?? last ?? '';
@@ -201,4 +201,53 @@ class RemoteFile {
   bool get isApk =>
       mime == 'application/vnd.android.package-archive' ||
       name.toLowerCase().endsWith('.apk');
+}
+
+class OutgoingMessage {
+  OutgoingMessage(this.text, this.before);
+
+  final String text;
+  final Set<String>? before;
+
+  bool predates(ThreadEntry entry) => before?.contains(entry.id) ?? false;
+}
+
+class Outbox {
+  final List<OutgoingMessage> messages = [];
+  final Set<String> _handled = {};
+
+  OutgoingMessage add(String text, AgentThread? thread) {
+    final message = OutgoingMessage(
+      text.trim(),
+      thread != null && thread.received
+          ? {
+              for (final entry in thread.entries)
+                if (entry.role == EntryRole.user) entry.id,
+            }
+          : null,
+    );
+    messages.add(message);
+    return message;
+  }
+
+  void drop(OutgoingMessage message) {
+    messages.remove(message);
+    if (messages.isEmpty) _handled.clear();
+  }
+
+  void settle(Iterable<ThreadEntry> entries) {
+    for (final entry in entries) {
+      if (entry.role != EntryRole.user || _handled.contains(entry.id)) continue;
+      final fresh = messages.where((message) => !message.predates(entry));
+      final handled =
+          fresh
+              .where((message) => message.text == entry.text.trim())
+              .firstOrNull ??
+          fresh.where((message) => message.before != null).firstOrNull;
+      if (handled == null) continue;
+      _handled.add(entry.id);
+      messages.remove(handled);
+    }
+    if (messages.isEmpty) _handled.clear();
+  }
 }

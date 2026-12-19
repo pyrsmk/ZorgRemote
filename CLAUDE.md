@@ -11,7 +11,10 @@ Everything in the repository (code, UI strings, README, docs, commit messages) i
   by `protocolVersion`. Its frames and their parsing live in `protocol.dart`, the WebSocket and the stored pairing in
   `connection.dart`. A change of the protocol is made on both sides at once.
 - The screens only go through `ZorgSession`: it applies each `state` frame Zorg pushes as the whole model, and every
-  action is a command Zorg answers. The model changes only through Zorg's next `state`, never optimistically.
+  action is a command Zorg answers. The model changes only through Zorg's next `state`, never optimistically. The one
+  exception is a sent message: it waits greyed in the agent's `Outbox`, apart from its thread, until a user entry of
+  the thread takes it (the same text, or else the first one the message did not predate, since Claude Code may rewrite
+  what it receives), or the `send` command fails.
 - An agent's thread comes from Zorg, which reads Claude Code's transcript: the open agent screen watches its agent
   (`watch_agent`, again after a reconnection) and `ZorgSession` keeps only that one thread, reset or extended by
   `thread` frames. The phone never adds to it. A pending permission or question is the agent's `request` in the state,
