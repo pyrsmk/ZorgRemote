@@ -27,6 +27,7 @@ class AgentScreen extends StatefulWidget {
 
 class _AgentScreenState extends State<AgentScreen> {
   final _message = TextEditingController();
+  final _focus = FocusNode();
   late final ZorgSession _session = ZorgScope.read(context);
   late final RemoteFiles _files;
   late final List<LocalFile> _attachments = [...widget.attachments];
@@ -37,12 +38,14 @@ class _AgentScreenState extends State<AgentScreen> {
     super.initState();
     _files = FilesScope.of(context);
     _session.watch(widget.agentId);
+    _focus.addListener(() => setState(() {}));
   }
 
   @override
   void dispose() {
     _session.unwatch(widget.agentId);
     _message.dispose();
+    _focus.dispose();
     for (final file in _attachments) {
       _files.discard(file);
     }
@@ -178,97 +181,127 @@ class _AgentScreenState extends State<AgentScreen> {
   Widget _composer(Agent agent) {
     final session = ZorgScope.of(context);
     final colors = Catppuccin.of(context);
-    final working = agent.state == AgentState.working;
     final sending = _sending;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: colors.mantle,
-        border: Border(top: BorderSide(color: colors.surface0)),
-      ),
-      child: SafeArea(
-        top: false,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (sending != null) LinearProgressIndicator(value: sending),
-            if (_attachments.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      for (final file in _attachments)
-                        InputChip(
-                          avatar: Icon(
-                            file.isImage ? LucideIcons.image : LucideIcons.file,
-                            size: 16,
+    final lit = _focus.hasFocus;
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(10, 4, 10, 10),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          decoration: BoxDecoration(
+            color: colors.mantle,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: lit ? colors.indigo : colors.surface1),
+            boxShadow: [
+              if (lit)
+                BoxShadow(
+                  color: colors.glow.withValues(alpha: 0.45),
+                  blurRadius: 14,
+                ),
+            ],
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (sending != null)
+                  LinearProgressIndicator(value: sending, minHeight: 2),
+                if (_attachments.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+                    child: Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        for (final file in _attachments)
+                          InputChip(
+                            avatar: Icon(
+                              file.isImage
+                                  ? LucideIcons.image
+                                  : LucideIcons.file,
+                              size: 16,
+                            ),
+                            label: Text(file.name),
+                            onDeleted: sending == null
+                                ? () => _detach(file)
+                                : null,
                           ),
-                          label: Text(file.name),
-                          onDeleted: sending == null
-                              ? () => _detach(file)
-                              : null,
+                      ],
+                    ),
+                  ),
+                TextField(
+                  controller: _message,
+                  focusNode: _focus,
+                  enabled: session.reachable,
+                  minLines: 1,
+                  maxLines: 6,
+                  textCapitalization: TextCapitalization.sentences,
+                  decoration: InputDecoration(
+                    hintText: 'Write to the agent',
+                    border: InputBorder.none,
+                    enabledBorder: InputBorder.none,
+                    disabledBorder: InputBorder.none,
+                    focusedBorder: InputBorder.none,
+                    isDense: true,
+                    contentPadding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+                  child: Row(
+                    children: [
+                      IconButton.outlined(
+                        tooltip: 'Attach files',
+                        visualDensity: VisualDensity.compact,
+                        style: IconButton.styleFrom(
+                          side: BorderSide(color: colors.surface1),
+                          foregroundColor: colors.subtext0,
                         ),
+                        icon: const Icon(LucideIcons.plus, size: 18),
+                        onPressed: session.reachable && sending == null
+                            ? _attach
+                            : null,
+                      ),
+                      const Spacer(),
+                      ListenableBuilder(
+                        listenable: _message,
+                        builder: (context, _) {
+                          final written =
+                              _message.text.trim().isNotEmpty ||
+                              _attachments.isNotEmpty;
+                          if (!written && agent.state == AgentState.working) {
+                            return IconButton.filled(
+                              tooltip: 'Stop',
+                              visualDensity: VisualDensity.compact,
+                              icon: const Icon(LucideIcons.square, size: 16),
+                              onPressed: session.reachable
+                                  ? () => session.stop(agent.id)
+                                  : null,
+                            );
+                          }
+                          return IconButton.filled(
+                            tooltip: 'Send',
+                            visualDensity: VisualDensity.compact,
+                            icon: const Icon(LucideIcons.arrowUp, size: 18),
+                            onPressed:
+                                session.reachable &&
+                                    agent.acceptsMessages &&
+                                    sending == null &&
+                                    written
+                                ? () => _send(agent)
+                                : null,
+                          );
+                        },
+                      ),
                     ],
                   ),
                 ),
-              ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(4, 8, 8, 8),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  IconButton(
-                    tooltip: 'Attach files',
-                    icon: const Icon(LucideIcons.paperclip),
-                    onPressed: session.reachable && sending == null
-                        ? _attach
-                        : null,
-                  ),
-                  Expanded(
-                    child: TextField(
-                      controller: _message,
-                      enabled: session.reachable,
-                      minLines: 1,
-                      maxLines: 5,
-                      textCapitalization: TextCapitalization.sentences,
-                      decoration: composerDecoration(
-                        context,
-                        hint: 'Write to the agent',
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  if (working)
-                    IconButton.filled(
-                      tooltip: 'Stop',
-                      icon: const Icon(LucideIcons.square, size: 18),
-                      onPressed: session.reachable
-                          ? () => session.stop(agent.id)
-                          : null,
-                    )
-                  else
-                    ListenableBuilder(
-                      listenable: _message,
-                      builder: (context, _) => IconButton.filled(
-                        tooltip: 'Send',
-                        icon: const Icon(LucideIcons.arrowUp),
-                        onPressed:
-                            session.reachable &&
-                                agent.acceptsMessages &&
-                                sending == null &&
-                                (_message.text.trim().isNotEmpty ||
-                                    _attachments.isNotEmpty)
-                            ? () => _send(agent)
-                            : null,
-                      ),
-                    ),
-                ],
-              ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );
