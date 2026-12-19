@@ -74,29 +74,7 @@ class _AgentScreenState extends State<AgentScreen> {
     return Scaffold(
       appBar: AppBar(
         titleSpacing: 0,
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(agent.label, overflow: TextOverflow.ellipsis),
-            Row(
-              children: [
-                StateIcon(agent, size: 12),
-                const SizedBox(width: 6),
-                Flexible(
-                  child: Text(
-                    stateLabel(agent),
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w400,
-                      color: colors.subtext0,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
+        title: Text(agent.label, overflow: TextOverflow.ellipsis),
         actions: [
           MoreMenu(
             actions: {
