@@ -33,7 +33,7 @@ Zorg Remote is not released yet: see [DEVELOPMENT.md](DEVELOPMENT.md) to build i
 1. Run Tailscale on your Mac and on your phone, on the same network.
 2. In Zorg, run the command "Pair Phone": it shows a QR code.
 3. In Zorg Remote, tap "Scan the QR code" and scan it. The phone connects to Zorg.
-4. In Workspaces, tap + to open the workspaces you want to follow.
+4. In Agents, tap + to start an agent in one of Zorg's workspaces: the workspace opens on the phone.
 
 In Settings, "Stop syncing" disconnects the phone and keeps the pairing, notifications included; "Start syncing"
 connects again. Notifications stop with "Unpair Phone" in Zorg. To pair again,
