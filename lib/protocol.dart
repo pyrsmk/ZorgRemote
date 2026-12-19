@@ -148,6 +148,8 @@ class ZorgState {
       },
       unread: json['unread'] as bool,
       error: json['error'] as String?,
+      model: json['model'] as String?,
+      effort: json['effort'] as String?,
       request: request,
       last: switch (json['last']) {
         final String line => plainText(line),

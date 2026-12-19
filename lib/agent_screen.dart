@@ -85,7 +85,25 @@ class _AgentScreenState extends State<AgentScreen> {
           children: [
             StateIcon(agent),
             const SizedBox(width: 10),
-            Flexible(child: Text(agent.label, overflow: TextOverflow.ellipsis)),
+            Flexible(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(agent.label, overflow: TextOverflow.ellipsis),
+                  if (agent.modelLine.isNotEmpty)
+                    Text(
+                      agent.modelLine,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w400,
+                        color: Catppuccin.of(context).overlay1,
+                      ),
+                    ),
+                ],
+              ),
+            ),
           ],
         ),
         actions: [

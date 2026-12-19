@@ -379,6 +379,24 @@ void main() {
     );
   });
 
+  testWidgets('the title of an agent gives its model and effort', (
+    tester,
+  ) async {
+    await launch(tester);
+    await tester.tap(agentTile('zorg-review'));
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(
+        of: find.byType(AppBar),
+        matching: find.text('Opus 5.5 · high'),
+      ),
+      findsOneWidget,
+    );
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('Opus 5.5 · high'), findsNothing);
+  });
+
   testWidgets('the way back shows a dot while another agent has finished', (
     tester,
   ) async {

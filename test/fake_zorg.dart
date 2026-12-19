@@ -63,6 +63,8 @@ Frame agentFrame(
   String state = 'idle',
   bool unread = false,
   String? error,
+  String? model,
+  String? effort,
 }) => {
   'id': id,
   'workspace': workspace,
@@ -70,6 +72,8 @@ Frame agentFrame(
   'state': state,
   'unread': unread,
   'error': ?error,
+  'model': ?model,
+  'effort': ?effort,
 };
 
 Frame taskFrame(int id, String text, {bool done = false, String? reference}) =>
@@ -136,7 +140,13 @@ class DemoState {
     ),
     agentFrame('zorg-docs', 'zorg', 'Docs', unread: true),
     agentFrame('zorg-watch', 'zorg', 'Claude 1', state: 'working'),
-    agentFrame('zorg-review', 'zorg', 'Review'),
+    agentFrame(
+      'zorg-review',
+      'zorg',
+      'Review',
+      model: 'Opus 5.5',
+      effort: 'high',
+    ),
     agentFrame('remote-ui', 'remote', 'UI', state: 'waiting_for_permission'),
     agentFrame('remote-theme', 'remote', 'Theme'),
     agentFrame('blog-draft', 'blog', 'Draft', state: 'working'),

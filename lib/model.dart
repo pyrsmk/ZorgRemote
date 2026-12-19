@@ -79,6 +79,8 @@ class Agent {
     this.error,
     this.request,
     this.last,
+    this.model,
+    this.effort,
   }) : label = label ?? name;
 
   final String id;
@@ -90,6 +92,10 @@ class Agent {
   final String? error;
   final AgentRequest? request;
   final String? last;
+  final String? model;
+  final String? effort;
+
+  String get modelLine => [model, effort].nonNulls.join(' · ');
 
   bool get isWaiting =>
       state == AgentState.waitingForPermission ||
