@@ -146,13 +146,17 @@ void goToForeground(WidgetTester tester) {
   }
 }
 
+Finder navigation(String destination) => find.byWidgetPredicate(
+  (widget) => widget is NavigationDestination && widget.label == destination,
+);
+
 Future<void> openSettings(WidgetTester tester) async {
-  await tester.tap(find.text('Settings'));
+  await tester.tap(navigation('Settings'));
   await tester.pumpAndSettle();
 }
 
 Future<void> openTodos(WidgetTester tester) async {
-  await tester.tap(find.text('Todos'));
+  await tester.tap(navigation('Todos'));
   await tester.pumpAndSettle();
 }
 
@@ -829,12 +833,7 @@ void main() {
     expect(find.text('perso'), findsOneWidget);
     expect(remote.storedCommand, 'perso');
 
-    await tester.tap(
-      find.descendant(
-        of: find.byType(NavigationBar),
-        matching: find.text('Agents'),
-      ),
-    );
+    await tester.tap(navigation('Agents'));
     await tester.pumpAndSettle();
     await startAgentIn(tester, 'Blog');
     expect(remote.zorgSide.lastCommand, {
