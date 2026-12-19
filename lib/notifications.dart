@@ -129,7 +129,7 @@ class LocalNotifier implements Notifier {
 
   Future<void> initialize({ValueChanged<String>? onOpen}) => _plugin.initialize(
     settings: const InitializationSettings(
-      android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+      android: AndroidInitializationSettings('@drawable/ic_notification'),
     ),
     onDidReceiveNotificationResponse: (response) {
       if (response.payload case final agentId?) onOpen?.call(agentId);
