@@ -177,6 +177,8 @@ class DemoState {
     },
   ];
 
+  Frame? usage;
+
   Frame agent(String id) => agents.firstWhere((agent) => agent['id'] == id);
 
   Frame frame() => {
@@ -208,6 +210,7 @@ class DemoState {
               ],
             },
     ],
+    'usage': usage,
   };
 }
 

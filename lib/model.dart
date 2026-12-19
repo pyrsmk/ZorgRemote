@@ -26,6 +26,21 @@ class CatalogEntry {
   final List<String> folders;
 }
 
+class PlanUsage {
+  PlanUsage({this.fiveHour, this.sevenDay, required this.updatedAt});
+
+  final UsageWindow? fiveHour;
+  final UsageWindow? sevenDay;
+  final DateTime updatedAt;
+}
+
+class UsageWindow {
+  UsageWindow({required this.usedPercentage, required this.resetsAt});
+
+  final int usedPercentage;
+  final DateTime resetsAt;
+}
+
 class TaskList {
   TaskList({
     required this.id,

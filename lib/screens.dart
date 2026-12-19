@@ -8,6 +8,7 @@ import 'session.dart';
 import 'settings_screen.dart';
 import 'task_screens.dart';
 import 'theme.dart';
+import 'usage_screen.dart';
 import 'widgets.dart';
 
 class RootScreen extends StatelessWidget {
@@ -101,7 +102,12 @@ class _HomeScreenState extends State<HomeScreen> {
     return Scaffold(
       body: IndexedStack(
         index: _tab,
-        children: const [AgentsScreen(), TodosScreen(), SettingsScreen()],
+        children: const [
+          AgentsScreen(),
+          TodosScreen(),
+          UsageScreen(),
+          SettingsScreen(),
+        ],
       ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _tab,
@@ -113,6 +119,7 @@ class _HomeScreenState extends State<HomeScreen> {
             icon: Icon(LucideIcons.listTodo),
             label: 'Todos',
           ),
+          NavigationDestination(icon: Icon(LucideIcons.gauge), label: 'Usage'),
           NavigationDestination(
             icon: Icon(LucideIcons.settings),
             label: 'Settings',

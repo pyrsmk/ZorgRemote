@@ -37,6 +37,8 @@ Everything in the repository (code, UI strings, README, docs, commit messages) i
   `register()` API, enabled by `firebase_messaging_installation_id_enabled` in the manifest), sent with
   `register_push` after each hello and when it changes. `android/app/google-services.json` holds no secret.
 - A notification tapped while the app is not syncing starts syncing and opens its agent once Zorg lists it.
+- The plan usage of the Usage screen is the `usage` of the `state` frame: the last one an agent's status line gave Zorg,
+  in Unix seconds, each window kept until Claude Code gives it again; a window past its reset is shown as reset.
 - Task lists and tasks are identified by their workspace and integer ids, as in Zorg.
 - Tests drive the app through `test/fake_zorg.dart`, a fake connection fed with `state` and `thread` frames, a fake
   `FilePlatform` and a fake `PushTarget`.

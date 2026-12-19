@@ -61,6 +61,7 @@ class ZorgState {
     required this.workspaces,
     required this.agents,
     required this.taskLists,
+    this.usage,
   });
 
   factory ZorgState.fromFrame(Frame frame) {
@@ -87,6 +88,10 @@ class ZorgState {
           for (final list in workspace['task_lists'] as List)
             _taskList(list as Map, workspace['id'] as String),
       ],
+      usage: switch (frame['usage']) {
+        final Map usage => _usage(usage),
+        _ => null,
+      },
     );
   }
 
@@ -94,6 +99,24 @@ class ZorgState {
   final List<Workspace> workspaces;
   final List<Agent> agents;
   final List<TaskList> taskLists;
+  final PlanUsage? usage;
+
+  static PlanUsage _usage(Map json) => PlanUsage(
+    fiveHour: _usageWindow(json['five_hour']),
+    sevenDay: _usageWindow(json['seven_day']),
+    updatedAt: _time(json['updated_at'] as int),
+  );
+
+  static UsageWindow? _usageWindow(Object? json) => switch (json) {
+    final Map window => UsageWindow(
+      usedPercentage: window['used_percentage'] as int,
+      resetsAt: _time(window['resets_at'] as int),
+    ),
+    _ => null,
+  };
+
+  static DateTime _time(int seconds) =>
+      DateTime.fromMillisecondsSinceEpoch(seconds * 1000);
 
   static CatalogEntry _catalogEntry(Map json) => CatalogEntry(
     id: json['id'] as String,

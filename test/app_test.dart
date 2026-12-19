@@ -277,6 +277,50 @@ void main() {
     expect(remote.zorgSide.commands, hasLength(2));
   });
 
+  testWidgets('the usage of the plan shows what Zorg last learned', (
+    tester,
+  ) async {
+    final remote = await launch(tester);
+    await tester.tap(navigation('Usage'));
+    await tester.pumpAndSettle();
+    expect(find.text('No usage yet'), findsOneWidget);
+
+    final now = DateTime.now();
+    int seconds(DateTime time) => time.millisecondsSinceEpoch ~/ 1000;
+    remote.demo.usage = {
+      'five_hour': {
+        'used_percentage': 42,
+        'resets_at': seconds(
+          now.add(const Duration(hours: 2, minutes: 14, seconds: 30)),
+        ),
+      },
+      'seven_day': {
+        'used_percentage': 91,
+        'resets_at': seconds(now.subtract(const Duration(minutes: 5))),
+      },
+      'updated_at': seconds(now.subtract(const Duration(minutes: 3))),
+    };
+    await remote.sendState(tester);
+    expect(find.text('42%'), findsOneWidget);
+    expect(find.text('Resets in 2 h 14 min'), findsOneWidget);
+    expect(find.text('91%'), findsNothing);
+    expect(find.textContaining('Reset at '), findsOneWidget);
+    expect(find.text('Updated 3 min ago'), findsOneWidget);
+
+    remote.demo.usage = {
+      'five_hour': null,
+      'seven_day': {
+        'used_percentage': 91,
+        'resets_at': seconds(now.add(const Duration(days: 3))),
+      },
+      'updated_at': seconds(now),
+    };
+    await remote.sendState(tester);
+    expect(find.text('Not known yet'), findsOneWidget);
+    expect(find.text('91%'), findsOneWidget);
+    expect(find.text('Updated just now'), findsOneWidget);
+  });
+
   testWidgets('sending a message brings the thread back to its end', (
     tester,
   ) async {

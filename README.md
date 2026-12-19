@@ -20,6 +20,9 @@ your private [Tailscale](https://tailscale.com) network.
   (Android asks once to allow installs from Zorg Remote), other files saved to Downloads and opened in a matching app.
 - Send files to an agent: attach photos or any file to a message, or share them to Zorg Remote from another app and
   pick the agent. They land on the Mac and the message gives the agent their paths.
+- The usage of your Claude plan, over the current five hours and the current week, with when each resets. Zorg
+  learns it from the status line of its agents (see Zorg's README to set it up), so it is the last one an agent at
+  work gave.
 - The command that starts an agent is yours to set in the settings (`claude` by default), to use your own profile.
 - Notifications when an agent of your open workspaces needs you, finishes or stops on an error (shown in red with
   its message until you read it), cleared once you have seen it on the phone or on the Mac. They also come while the

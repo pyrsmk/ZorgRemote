@@ -62,6 +62,7 @@ class ZorgSession extends ChangeNotifier {
   final Set<String> _markingRead = {};
   final List<String> _watchers = [];
   AgentThread? _thread;
+  PlanUsage? _usage;
   final Map<String, Outbox> _outboxes = {};
 
   bool get reachable => connected;
@@ -75,6 +76,8 @@ class ZorgSession extends ChangeNotifier {
   List<CatalogEntry> get catalog => List.unmodifiable(_catalog);
 
   List<Agent> get agents => List.unmodifiable(_agents);
+
+  PlanUsage? get usage => _usage;
 
   Workspace? workspace(String id) =>
       _workspaces.where((workspace) => workspace.id == id).firstOrNull;
@@ -408,6 +411,7 @@ class ZorgSession extends ChangeNotifier {
     _agents = [];
     _taskLists = [];
     _thread = null;
+    _usage = null;
     _outboxes.clear();
   }
 
@@ -416,6 +420,7 @@ class ZorgSession extends ChangeNotifier {
     _workspaces = state.workspaces;
     _agents = state.agents;
     _taskLists = state.taskLists;
+    _usage = state.usage;
     final existing = {for (final entry in _catalog) entry.id};
     if (_openIds.every(existing.contains)) return;
     _openIds = _openIds.where(existing.contains).toList();
