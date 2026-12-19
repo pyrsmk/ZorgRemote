@@ -199,18 +199,28 @@ Future<bool> closeAgent(BuildContext context, Agent agent) async {
 class MoreMenu extends StatelessWidget {
   const MoreMenu({super.key, required this.actions});
 
-  final Map<String, VoidCallback> actions;
+  final Map<String, SheetAction> actions;
 
   @override
   Widget build(BuildContext context) {
+    final colors = Catppuccin.of(context);
     return PopupMenuButton<String>(
       enabled: ZorgScope.of(context).reachable,
       tooltip: 'More',
       icon: const Icon(LucideIcons.ellipsisVertical),
-      onSelected: (label) => actions[label]!(),
+      onSelected: (label) => actions[label]!.run(),
       itemBuilder: (context) => [
-        for (final label in actions.keys)
-          PopupMenuItem(value: label, child: Text(label)),
+        for (final MapEntry(key: label, value: action) in actions.entries)
+          PopupMenuItem(
+            value: label,
+            child: Row(
+              children: [
+                Icon(action.icon, size: 18, color: colors.overlay1),
+                const SizedBox(width: 12),
+                Text(label),
+              ],
+            ),
+          ),
       ],
     );
   }

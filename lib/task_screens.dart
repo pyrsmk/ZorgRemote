@@ -256,11 +256,17 @@ class _TaskListScreenState extends State<TaskListScreen> {
         actions: [
           MoreMenu(
             actions: {
-              'Rename': () => renameTaskList(context, list),
-              'Delete': () async {
-                final navigator = Navigator.of(context);
-                if (await deleteTaskList(context, list)) navigator.pop();
-              },
+              'Rename': (
+                icon: LucideIcons.pencil,
+                run: () => renameTaskList(context, list),
+              ),
+              'Delete': (
+                icon: LucideIcons.trash2,
+                run: () async {
+                  final navigator = Navigator.of(context);
+                  if (await deleteTaskList(context, list)) navigator.pop();
+                },
+              ),
             },
           ),
         ],

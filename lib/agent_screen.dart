@@ -97,12 +97,21 @@ class _AgentScreenState extends State<AgentScreen> {
         actions: [
           MoreMenu(
             actions: {
-              'Compact': () => session.compact(agent.id),
-              'Clear': () => session.clear(agent.id),
-              'Close': () async {
-                final navigator = Navigator.of(context);
-                if (await closeAgent(context, agent)) navigator.pop();
-              },
+              'Compact': (
+                icon: LucideIcons.foldVertical,
+                run: () => session.compact(agent.id),
+              ),
+              'Clear': (
+                icon: LucideIcons.eraser,
+                run: () => session.clear(agent.id),
+              ),
+              'Close': (
+                icon: LucideIcons.x,
+                run: () async {
+                  final navigator = Navigator.of(context);
+                  if (await closeAgent(context, agent)) navigator.pop();
+                },
+              ),
             },
           ),
         ],
