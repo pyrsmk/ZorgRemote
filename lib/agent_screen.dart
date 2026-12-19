@@ -112,6 +112,10 @@ class _AgentScreenState extends State<AgentScreen> {
           const CallsIndicator(),
           MoreMenu(
             actions: {
+              'Effort': (
+                icon: LucideIcons.brain,
+                run: () => showEffort(context, agent.id),
+              ),
               'Compact': (
                 icon: LucideIcons.foldVertical,
                 run: () => session.compact(agent.id),
@@ -119,10 +123,6 @@ class _AgentScreenState extends State<AgentScreen> {
               'Clear': (
                 icon: LucideIcons.eraser,
                 run: () => session.clear(agent.id),
-              ),
-              'Effort': (
-                icon: LucideIcons.brain,
-                run: () => showEffort(context, agent.id),
               ),
               'Close': (
                 icon: LucideIcons.x,
