@@ -1140,6 +1140,21 @@ void main() {
       'text': 'Notify the agents',
     });
 
+    await tester.enterText(find.byType(TextField), 'Ping Zorg');
+    await tester.testTextInput.receiveAction(TextInputAction.send);
+    await tester.pump();
+    expect(remote.zorgSide.lastCommand['text'], 'Ping Zorg');
+    final field = tester.widget<TextField>(find.byType(TextField));
+    expect(field.controller!.text, isEmpty);
+    expect(
+      tester
+          .state<EditableTextState>(find.byType(EditableText))
+          .widget
+          .focusNode
+          .hasFocus,
+      isTrue,
+    );
+
     await tester.tap(find.byType(Checkbox).first);
     await tester.pump();
     expect(remote.zorgSide.lastCommand, {
