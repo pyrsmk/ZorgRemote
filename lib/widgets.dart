@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'model.dart';
 import 'session.dart';
+import 'spinner.dart';
 import 'theme.dart';
 
 String stateLabel(Agent agent) {
@@ -25,26 +26,12 @@ class StateIcon extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Catppuccin.of(context);
     final color = colors.stateColor(agent);
-    if (agent.state == AgentState.working &&
-        !MediaQuery.disableAnimationsOf(context)) {
-      return SizedBox.square(
-        dimension: size,
-        child: Padding(
-          padding: EdgeInsets.all(size / 10),
-          child: CircularProgressIndicator(
-            strokeWidth: size / 10,
-            color: color,
-            backgroundColor: color.withValues(alpha: 0.2),
-          ),
-        ),
-      );
-    }
+    if (agent.state == AgentState.working) return ZorgSpinner(size: size);
     return Icon(
       switch (agent) {
         Agent(isWaiting: true) => LucideIcons.circleHelp,
         Agent(isFailed: true) => LucideIcons.circleAlert,
         Agent(isFinishedUnread: true) => LucideIcons.circleCheck,
-        Agent(state: AgentState.working) => LucideIcons.loaderCircle,
         Agent(isAsleep: true) => LucideIcons.moon,
         _ => LucideIcons.circle,
       },

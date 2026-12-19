@@ -37,8 +37,8 @@ Everything in the repository (code, UI strings, README, docs, commit messages) i
 - Task lists and tasks are identified by their workspace and integer ids, as in Zorg.
 - Tests drive the app through `test/fake_zorg.dart`, a fake connection fed with `state` and `thread` frames, a fake
   `FilePlatform` and a fake `PushTarget`.
-- The spinner of a working agent animates forever, which `pumpAndSettle` never sees the end of: the app tests run with
-  animations disabled (set by `launch`), under which it is a still icon.
+- The spinner of a working agent (`ZorgSpinner`, Zorg's neon ring) turns forever, which `pumpAndSettle` never sees the
+  end of: the app tests run with animations disabled (set by `launch`), under which it stands still.
 - On the emulator, Zorg's server is reachable at the Mac's Tailscale address, the only one it listens on; a pairing
   can be written into the debug app's `shared_prefs/FlutterSharedPreferences.xml` (key `flutter.pairing`) with
   `adb shell run-as app.zorg_remote`, since the emulator has no camera to scan the QR code.
