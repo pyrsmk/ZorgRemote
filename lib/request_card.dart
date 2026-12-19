@@ -42,7 +42,11 @@ class _RequestCardState extends State<RequestCard> {
         color: colors.mantle,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: _sent ? colors.surface0 : colors.yellow.withValues(alpha: 0.6),
+          color: switch (widget.request) {
+            _ when _sent => colors.surface0,
+            QuestionRequest() => colors.indigo.withValues(alpha: 0.6),
+            PermissionRequest() => colors.yellow.withValues(alpha: 0.6),
+          },
         ),
       ),
       child: Column(
@@ -265,20 +269,32 @@ class _RequestCardState extends State<RequestCard> {
     label: const Text('Back'),
   );
 
-  Widget _ownWords({required bool single}) => TextField(
-    controller: _text,
-    enabled: _enabled,
-    minLines: 1,
-    maxLines: 4,
-    textCapitalization: TextCapitalization.sentences,
-    onChanged: (_) => setState(() {}),
-    decoration: InputDecoration(
-      hintText: single
-          ? 'Or answer in your own words'
-          : 'Or answer the unpicked questions in your own words',
-      hintStyle: TextStyle(color: Catppuccin.of(context).overlay0),
-    ),
-  );
+  Widget _ownWords({required bool single}) {
+    final style = DefaultTextStyle.of(context).style;
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: TextField(
+        controller: _text,
+        enabled: _enabled,
+        minLines: 1,
+        maxLines: 4,
+        style: style,
+        textCapitalization: TextCapitalization.sentences,
+        onChanged: (_) => setState(() {}),
+        decoration: InputDecoration(
+          isDense: true,
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 12,
+            vertical: 10,
+          ),
+          hintText: single
+              ? 'Or answer in your own words'
+              : 'Or answer the unpicked questions in your own words',
+          hintStyle: style.copyWith(color: Catppuccin.of(context).overlay0),
+        ),
+      ),
+    );
+  }
 
   Widget _answerButton(QuestionRequest request) {
     final text = _text.text.trim();

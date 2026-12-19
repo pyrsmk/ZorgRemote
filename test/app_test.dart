@@ -10,8 +10,10 @@ import 'package:zorg_remote/main.dart';
 import 'package:zorg_remote/notifications.dart';
 import 'package:zorg_remote/protocol.dart';
 import 'package:zorg_remote/push.dart';
+import 'package:zorg_remote/request_card.dart';
 import 'package:zorg_remote/session.dart';
 import 'package:zorg_remote/spinner.dart';
+import 'package:zorg_remote/theme.dart';
 
 import 'fake_zorg.dart';
 
@@ -632,6 +634,67 @@ void main() {
     remote.zorgSide.answer(remote.zorgSide.lastCommand);
     await tester.pump();
     expect(find.text('Answer sent'), findsOneWidget);
+  });
+
+  testWidgets('a question shows in indigo, its own-words field at its size', (
+    tester,
+  ) async {
+    final remote = await launch(tester);
+    remote.demo.agent('zorg-review')
+      ..['state'] = 'waiting_for_permission'
+      ..['request'] = {
+        'kind': 'question',
+        'id': 'toolu_ask',
+        'questions': [
+          {
+            'question': 'Which theme?',
+            'multi': false,
+            'options': [
+              {'label': 'Latte', 'description': ''},
+            ],
+          },
+        ],
+      };
+    await remote.sendState(tester);
+    await tester.tap(agentTile('zorg-review'));
+    await tester.pumpAndSettle();
+    remote.zorgSide.receive(threadFrame('zorg-review', []));
+    await tester.pumpAndSettle();
+
+    final card = find.byType(RequestCard);
+    final border =
+        (tester
+                        .widget<Container>(
+                          find
+                              .descendant(
+                                of: card,
+                                matching: find.byType(Container),
+                              )
+                              .first,
+                        )
+                        .decoration!
+                    as BoxDecoration)
+                .border!
+            as Border;
+    final colors = Catppuccin.of(tester.element(card));
+    expect(border.top.color, colors.indigo.withValues(alpha: 0.6));
+    final question = tester
+        .widget<RichText>(
+          find.descendant(
+            of: find.text('Which theme?'),
+            matching: find.byType(RichText),
+          ),
+        )
+        .text
+        .style!
+        .fontSize;
+    final field = tester
+        .widget<EditableText>(
+          find.descendant(of: card, matching: find.byType(EditableText)),
+        )
+        .style
+        .fontSize;
+    expect(field, question);
   });
 
   testWidgets('questions are answered with their choices, or in words', (
