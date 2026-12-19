@@ -15,6 +15,12 @@ class CallsIndicator extends StatelessWidget {
     final waiting = waitingCalls(session).length;
     return IconButton(
       tooltip: 'Calls to Zorg',
+      style: IconButton.styleFrom(
+        fixedSize: const Size(32, 48),
+        minimumSize: Size.zero,
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        padding: EdgeInsets.zero,
+      ),
       onPressed: () => showModalBottomSheet<void>(
         context: context,
         useRootNavigator: true,

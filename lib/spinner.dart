@@ -148,7 +148,8 @@ class _DotPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    const haloScale = 1.3;
+    const haloScale = 1.025;
+    const alpha = 0.575;
     final unit = size.width / 24;
     final center = size.center(Offset.zero);
     canvas
@@ -156,13 +157,17 @@ class _DotPainter extends CustomPainter {
         center,
         6.5 * haloScale * unit,
         Paint()
-          ..color = _glow.withValues(alpha: 0.6)
+          ..color = _glow.withValues(alpha: 0.6 * alpha)
           ..maskFilter = MaskFilter.blur(
             BlurStyle.normal,
             1.6 * haloScale * unit,
           ),
       )
-      ..drawCircle(center, 5.5 * unit, Paint()..color = _tube);
+      ..drawCircle(
+        center,
+        5.5 * unit,
+        Paint()..color = _tube.withValues(alpha: alpha),
+      );
     if (core) {
       final heart = Rect.fromCircle(center: center, radius: 4 * unit);
       canvas.drawCircle(
@@ -170,7 +175,10 @@ class _DotPainter extends CustomPainter {
         4 * unit,
         Paint()
           ..shader = RadialGradient(
-            colors: [_core.withValues(alpha: 0.95), _core.withValues(alpha: 0)],
+            colors: [
+              _core.withValues(alpha: 0.95 * alpha),
+              _core.withValues(alpha: 0),
+            ],
           ).createShader(heart),
       );
     }

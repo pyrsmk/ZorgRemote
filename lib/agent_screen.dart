@@ -109,6 +109,7 @@ class _AgentScreenState extends State<AgentScreen> {
           ],
         ),
         actions: [
+          const CallsIndicator(),
           MoreMenu(
             actions: {
               'Compact': (
@@ -132,7 +133,6 @@ class _AgentScreenState extends State<AgentScreen> {
               ),
             },
           ),
-          const CallsIndicator(),
         ],
       ),
       body: Column(

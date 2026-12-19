@@ -230,6 +230,12 @@ class MoreMenu extends StatelessWidget {
     final colors = Catppuccin.of(context);
     return PopupMenuButton<String>(
       tooltip: 'More',
+      style: IconButton.styleFrom(
+        fixedSize: const Size(40, 48),
+        minimumSize: Size.zero,
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        padding: EdgeInsets.zero,
+      ),
       icon: const Icon(LucideIcons.ellipsisVertical),
       onSelected: (label) => actions[label]!.run(),
       itemBuilder: (context) => [

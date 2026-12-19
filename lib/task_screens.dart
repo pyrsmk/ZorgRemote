@@ -265,6 +265,7 @@ class _TaskListScreenState extends State<TaskListScreen> {
           ),
         ),
         actions: [
+          const CallsIndicator(),
           MoreMenu(
             actions: {
               'Rename': (
@@ -280,7 +281,6 @@ class _TaskListScreenState extends State<TaskListScreen> {
               ),
             },
           ),
-          const CallsIndicator(),
         ],
       ),
       body: Column(
