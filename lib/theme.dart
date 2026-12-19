@@ -23,6 +23,8 @@ class Catppuccin extends ThemeExtension<Catppuccin> {
     required this.red,
     required this.mauve,
     required this.lavender,
+    required this.indigo,
+    required this.glow,
   });
 
   static const latte = Catppuccin(
@@ -42,6 +44,8 @@ class Catppuccin extends ThemeExtension<Catppuccin> {
     red: Color(0xffd20f39),
     mauve: Color(0xff8839ef),
     lavender: Color(0xff7287fd),
+    indigo: Color(0xff4b5cff),
+    glow: Color(0xff4b5cff),
   );
 
   static const mocha = Catppuccin(
@@ -61,6 +65,8 @@ class Catppuccin extends ThemeExtension<Catppuccin> {
     red: Color(0xfff38ba8),
     mauve: Color(0xffcba6f7),
     lavender: Color(0xffb4befe),
+    indigo: Color(0xff8197ff),
+    glow: Color(0xff4b5cff),
   );
 
   final Color base;
@@ -79,6 +85,8 @@ class Catppuccin extends ThemeExtension<Catppuccin> {
   final Color red;
   final Color mauve;
   final Color lavender;
+  final Color indigo;
+  final Color glow;
 
   static Catppuccin of(BuildContext context) =>
       Theme.of(context).extension<Catppuccin>()!;
@@ -87,7 +95,7 @@ class Catppuccin extends ThemeExtension<Catppuccin> {
     if (agent.isWaiting) return yellow;
     if (agent.isFailed) return red;
     if (agent.isFinishedUnread) return green;
-    if (agent.state == AgentState.working) return mauve;
+    if (agent.state == AgentState.working) return indigo;
     return overlay0;
   }
 
@@ -101,7 +109,7 @@ class Catppuccin extends ThemeExtension<Catppuccin> {
   ThemeData themeData(Brightness brightness) {
     final scheme = ColorScheme(
       brightness: brightness,
-      primary: mauve,
+      primary: indigo,
       onPrimary: crust,
       primaryContainer: surface0,
       onPrimaryContainer: text,
@@ -167,7 +175,7 @@ class Catppuccin extends ThemeExtension<Catppuccin> {
         iconTheme: WidgetStateProperty.resolveWith(
           (states) => IconThemeData(
             size: 22,
-            color: states.contains(WidgetState.selected) ? mauve : overlay1,
+            color: states.contains(WidgetState.selected) ? indigo : overlay1,
           ),
         ),
       ),
@@ -186,7 +194,7 @@ class Catppuccin extends ThemeExtension<Catppuccin> {
       dividerTheme: DividerThemeData(color: surface0, space: 1, thickness: 1),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          backgroundColor: mauve,
+          backgroundColor: indigo,
           foregroundColor: crust,
           shape: rounded,
           minimumSize: const Size(0, 44),
@@ -201,7 +209,7 @@ class Catppuccin extends ThemeExtension<Catppuccin> {
         ),
       ),
       textButtonTheme: TextButtonThemeData(
-        style: TextButton.styleFrom(foregroundColor: mauve, shape: rounded),
+        style: TextButton.styleFrom(foregroundColor: indigo, shape: rounded),
       ),
       iconButtonTheme: IconButtonThemeData(
         style: IconButton.styleFrom(
@@ -249,13 +257,13 @@ class Catppuccin extends ThemeExtension<Catppuccin> {
         shape: rounded,
       ),
       progressIndicatorTheme: ProgressIndicatorThemeData(
-        color: mauve,
+        color: indigo,
         linearTrackColor: surface0,
       ),
       textSelectionTheme: TextSelectionThemeData(
-        cursorColor: mauve,
-        selectionColor: mauve.withValues(alpha: 0.3),
-        selectionHandleColor: mauve,
+        cursorColor: indigo,
+        selectionColor: indigo.withValues(alpha: 0.3),
+        selectionHandleColor: indigo,
       ),
     );
   }

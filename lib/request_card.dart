@@ -243,7 +243,7 @@ class _OptionTile extends StatelessWidget {
                   ? (selected ? LucideIcons.squareCheck : LucideIcons.square)
                   : (selected ? LucideIcons.circleDot : LucideIcons.circle),
               size: 20,
-              color: selected ? colors.mauve : colors.overlay0,
+              color: selected ? colors.indigo : colors.overlay0,
             ),
             const SizedBox(width: 10),
             Expanded(

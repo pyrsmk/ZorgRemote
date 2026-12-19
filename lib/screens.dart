@@ -37,7 +37,7 @@ class WelcomeScreen extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(LucideIcons.bot, size: 56, color: colors.mauve),
+                Icon(LucideIcons.bot, size: 56, color: colors.indigo),
                 const SizedBox(height: 16),
                 Text(
                   'Zorg Remote',
